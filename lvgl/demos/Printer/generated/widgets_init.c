@@ -29,7 +29,7 @@ void scrHome_clock_1_timer(lv_timer_t *timer)
     if(lv_obj_is_valid(ui->scrHome_clock_1.clock))
     {
         lv_dclock_set_text(ui->scrHome_clock_1.clock, ui->scrHome_clock_1.showbuf);
-        LV_LOG_USER("Time: %s", ui->scrHome_clock_1.showbuf);
+        // LV_LOG_USER("Time: %s", ui->scrHome_clock_1.showbuf);
     }
 }
 

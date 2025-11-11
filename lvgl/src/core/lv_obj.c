@@ -191,7 +191,7 @@ void lv_init(void)
     lv_extra_init();
 
     lv_initialized = true;
-
+    LV_LOG("当前 LVGL 版本：%d.%d.%d\n", LVGL_VERSION_MAJOR, LVGL_VERSION_MINOR, LVGL_VERSION_PATCH);
     LV_LOG_TRACE("finished");
 }
 

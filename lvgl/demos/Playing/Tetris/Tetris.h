@@ -15,7 +15,7 @@ extern "C" {
  *********************/
 #include "../Playing.h"
 
-#if LV_USE_DEMO_Playing && LV_DEMO_Playing_Triple_Tetris
+#if LV_USE_DEMO_Playing && LV_DEMO_Playing_Tetris
 
 #include <string.h> // 用于memset初始化数组
 #include <stdlib.h>
@@ -64,7 +64,7 @@ lv_obj_t *game_canvas_init(void);
 lv_obj_t *game_score_label_create(void);
 
 
-int Playing_Triple_Tetris_init(void);
+int Playing_Tetris_init(void);
 void game_trigger_over(void);
 
 

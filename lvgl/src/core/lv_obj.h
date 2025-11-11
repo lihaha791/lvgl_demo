@@ -39,9 +39,9 @@ struct _lv_obj_t;
  * OR-ed values are possible
  */
 enum {
-    LV_STATE_DEFAULT     =  0x0000,
-    LV_STATE_CHECKED     =  0x0001,
-    LV_STATE_FOCUSED     =  0x0002,
+    LV_STATE_DEFAULT     =  0x0000,/*默认状态（无任何特殊状态）*/
+    LV_STATE_CHECKED     =  0x0001,/*选中状态*/
+    LV_STATE_FOCUSED     =  0x0002,/*聚焦状态*/
     LV_STATE_FOCUS_KEY   =  0x0004,
     LV_STATE_EDITED      =  0x0008,
     LV_STATE_HOVERED     =  0x0010,

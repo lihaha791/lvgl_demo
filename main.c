@@ -20,6 +20,7 @@
 /*********************
  *      DEFINES
  *********************/
+
  /**********************
  *      TYPEDEFS
  **********************/
@@ -44,7 +45,6 @@ static void hal_init(void);
  *      DEFINES
  *********************/
 
-
 /**********************
  *      TYPEDEFS
  **********************/
@@ -67,135 +67,44 @@ int main(int argc, char **argv)
   lv_init(); /*Initialize LVGL*/
   hal_init(); /*Initialize the HAL (display, input devices, tick) for LVGL*/
 
-  
   /*一些控件(小部件)的示例演示 由 LV_BUILD_EXAMPLES 控制*/
   // lv_example_arc_1();
-  // lv_example_arc_2();
-
   // lv_example_animimg_1();
-
-  // lv_example_bar_1();
-  // lv_example_bar_2();
-  // lv_example_bar_3();
-  // lv_example_bar_4();
-  // lv_example_bar_5();
   // lv_example_bar_6();
-
-  // lv_example_btn_1();
-  // lv_example_btn_2();
   // lv_example_btn_3();
-
-  // lv_example_btnmatrix_1();
-  // lv_example_btnmatrix_2();
   // lv_example_btnmatrix_3();
-
   // lv_example_calendar_1();
-
   // lv_example_canvas_1();
   // lv_example_canvas_2();
-
-  // lv_example_chart_1();
-  // lv_example_chart_2();
-  // lv_example_chart_3();
-  // lv_example_chart_4();
-  // lv_example_chart_5();
-  // lv_example_chart_6();
-  // lv_example_chart_7();
-  // lv_example_chart_8();
   // lv_example_chart_9();
-
-  // lv_example_checkbox_1();
   // lv_example_checkbox_2();
-
   // lv_example_colorwheel_1();
-
-  // lv_example_dropdown_1();
-  // lv_example_dropdown_2();
   // lv_example_dropdown_3();
-
-  // lv_example_img_1();
-  // lv_example_img_2();
-  // lv_example_img_3();
   // lv_example_img_4();
-
   // lv_example_imgbtn_1();
-
   // lv_example_keyboard_1();
-
-  // lv_example_label_1();
-  // lv_example_label_2();
-  // lv_example_label_3();
-  // lv_example_label_4();
   // lv_example_label_5();
-
   // lv_example_led_1();
-
   // lv_example_line_1();
-
-  // lv_example_list_1();
   // lv_example_list_2();
-
-  // lv_example_menu_1();
-  // lv_example_menu_2();
-  // lv_example_menu_3();
-  // lv_example_menu_4();
   // lv_example_menu_5();
-
-  // lv_example_meter_1();
-  // lv_example_meter_2();
-  // lv_example_meter_3();
   // lv_example_meter_4();
-
   // lv_example_msgbox_1();
-
-  // lv_example_obj_1();
   // lv_example_obj_2();
-
-  // lv_example_roller_1();
-  // lv_example_roller_2();
   // lv_example_roller_3();
-
-  // lv_example_slider_1();
-  // lv_example_slider_2();
   // lv_example_slider_3();
-
   // lv_example_spinbox_1();
-
   // lv_example_spinner_1();
-
   // lv_example_switch_1();
-
-  // lv_example_table_1();
   // lv_example_table_2();
-
-  // lv_example_tabview_1();
   // lv_example_tabview_2();
-
-  // lv_example_textarea_1();
-  // lv_example_textarea_2();
   // lv_example_textarea_3();
-
   // lv_example_tileview_1();
-
   // lv_example_win_1();
-
   // lv_example_span_1();
-
-  // lv_example_scroll_1();
-  // lv_example_scroll_2();
-  // lv_example_scroll_3();
-  // lv_example_scroll_4();
-  // lv_example_scroll_5();
   // lv_example_scroll_6();
-
-  // lv_example_flex_1();
-  // lv_example_flex_2();
-  // lv_example_flex_3();
-  // lv_example_flex_4();
-  // lv_example_flex_5();
   // lv_example_flex_6();
-
-  Playing_Triple_Tetris_init();
+  Playing_Tetris_init();
 
   /*综合演示*/
   // lv_demo_widgets(); //显示使用内置材质主题的控件开箱即用的外观
@@ -230,8 +139,9 @@ static void hal_init(void)
 
   /*Create a display buffer*/
   static lv_disp_draw_buf_t disp_buf1;
-  static lv_color_t buf1_1[SDL_HOR_RES * 800];
-  lv_disp_draw_buf_init(&disp_buf1, buf1_1, NULL, SDL_HOR_RES * 800);
+  static lv_color_t buf1_1[SDL_HOR_RES * SDL_VER_RES];
+  uint32_t buf1_1_len = sizeof(buf1_1)/sizeof(buf1_1[0]);
+  lv_disp_draw_buf_init(&disp_buf1, buf1_1, NULL, buf1_1_len);
 
   /*Create a display*/
   static lv_disp_drv_t disp_drv;

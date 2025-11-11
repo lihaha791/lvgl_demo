@@ -15,8 +15,8 @@ extern "C" {
  *********************/
 #include "../lv_demos.h"
 
-#if LV_DEMO_Playing_Triple_Tetris
-  #include "Triple_Tetris/Triple_Tetris.h"
+#if LV_DEMO_Playing_Tetris
+  #include "Tetris/Tetris.h"
 #endif
 
 

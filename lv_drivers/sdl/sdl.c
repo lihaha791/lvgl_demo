@@ -64,10 +64,10 @@
  *      TYPEDEFS
  **********************/
 typedef struct {
-    SDL_Window * window;
-    SDL_Renderer * renderer;
-    SDL_Texture * texture;
-    volatile bool sdl_refr_qry;
+    SDL_Window * window;/*窗口*/
+    SDL_Renderer * renderer;/*2D渲染上下文*/
+    SDL_Texture * texture;/*纹理*/
+    volatile bool sdl_refr_qry;/*画面刷新标志*/
 #if SDL_DOUBLE_BUFFERED
     uint32_t * tft_fb_act;
 #else
@@ -83,7 +83,7 @@ static void window_update(monitor_t * m);
 static void monitor_sdl_clean_up(void);
 static void sdl_event_handler(lv_timer_t * t);
 static void monitor_sdl_refr(lv_timer_t * t);
-
+static int reset_window_texture(monitor_t *m, double new_angle);
 /***********************
  *   GLOBAL PROTOTYPES
  ***********************/
@@ -107,7 +107,7 @@ static int16_t wheel_diff = 0;
 static lv_indev_state_t wheel_state = LV_INDEV_STATE_RELEASED;
 
 static char buf[KEYBOARD_BUFFER_SIZE];
-
+static int g_current_rotate_angle = 0;// 全局旋转状态（默认0°横屏）
 /**********************
  *      MACROS
  **********************/
@@ -120,7 +120,7 @@ void sdl_init(void)
 {
     /*Initialize the SDL*/
     SDL_Init(SDL_INIT_VIDEO);
-
+    LV_LOG("当前 SDL 版本：%d.%d.%d\n", SDL_MAJOR_VERSION, SDL_MINOR_VERSION, SDL_PATCHLEVEL);
     SDL_SetEventFilter(quit_filter, NULL);
 
     window_create(&monitor);
@@ -134,7 +134,7 @@ void sdl_init(void)
 
     SDL_StartTextInput();
 
-    lv_timer_create(sdl_event_handler, 1, NULL);//持续监测鼠标，键盘等事件
+    lv_timer_create(sdl_event_handler, LV_INDEV_DEF_READ_PERIOD, NULL);//持续监测鼠标，键盘等事件
 }
 
 /**
@@ -148,7 +148,7 @@ void sdl_display_flush(lv_disp_drv_t * disp_drv, const lv_area_t * area, lv_colo
     const lv_coord_t hres = disp_drv->physical_hor_res == -1 ? disp_drv->hor_res : disp_drv->physical_hor_res;
     const lv_coord_t vres = disp_drv->physical_ver_res == -1 ? disp_drv->ver_res : disp_drv->physical_ver_res;
 
-//    printf("x1:%d,y1:%d,x2:%d,y2:%d\n", area->x1, area->y1, area->x2, area->y2);
+    // LV_LOG_USER("x1:%d,y1:%d,x2:%d,y2:%d", area->x1, area->y1, area->x2, area->y2);
 
     /*Return if the area is out the screen*/
     if(area->x2 < 0 || area->y2 < 0 || area->x1 > hres - 1 || area->y1 > vres - 1) {
@@ -287,6 +287,15 @@ static void sdl_event_handler(lv_timer_t * t)
                     break;
             }
         }
+        if(event.type == SDL_KEYDOWN ){
+            if(event.key.keysym.sym == SDLK_SPACE){// 按下空格键切换方向
+                g_current_rotate_angle = (g_current_rotate_angle+90)%360;
+                // reset_window_texture(&monitor,g_current_rotate_angle);
+            }
+            if(event.key.keysym.sym == SDLK_ESCAPE){// 退出,关闭窗口
+                sdl_quit_qry = true;
+            }
+        }
     }
 
     /*Run until quit event not arrives*/
@@ -345,11 +354,15 @@ static void window_create(monitor_t * m)
 
     m->window = SDL_CreateWindow("TFT Simulator",
                               SDL_WINDOWPOS_UNDEFINED, SDL_WINDOWPOS_UNDEFINED,
-                              SDL_HOR_RES * SDL_ZOOM, SDL_VER_RES * SDL_ZOOM, flag);       /*last param. SDL_WINDOW_BORDERLESS to hide borders*/
+                              SDL_HOR_RES * SDL_ZOOM, SDL_VER_RES * SDL_ZOOM, SDL_WINDOW_SHOWN);       /*last param. SDL_WINDOW_BORDERLESS to hide borders*/
 
-    m->renderer = SDL_CreateRenderer(m->window, -1, SDL_RENDERER_SOFTWARE);
-    m->texture = SDL_CreateTexture(m->renderer,
-                                SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_STATIC, SDL_HOR_RES, SDL_VER_RES);
+    // 方式1：查询窗口整体大小（含边框/标题栏）
+    int win_width, win_height;
+    SDL_GetWindowSize(m->window, &win_width, &win_height);
+    LV_LOG("窗口整体大小（含边框）：%dx%d\n", win_width, win_height);
+
+    m->renderer = SDL_CreateRenderer(m->window, -1, SDL_RENDERER_ACCELERATED|SDL_RENDERER_TARGETTEXTURE);
+    m->texture = SDL_CreateTexture(m->renderer,SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_STATIC, SDL_HOR_RES, SDL_VER_RES);
     SDL_SetTextureBlendMode(m->texture, SDL_BLENDMODE_BLEND);
 
     /*Initialize the frame buffer to gray (77 is an empirical value) */
@@ -376,14 +389,80 @@ static void window_update(monitor_t * m)
     lv_disp_t * d = _lv_refr_get_disp_refreshing();
     if(d->driver->screen_transp) {
         SDL_SetRenderDrawColor(m->renderer, 0xff, 0, 0, 0xff);
-        SDL_Rect r;
-        r.x = 0; r.y = 0; r.w = SDL_HOR_RES; r.h = SDL_VER_RES;
+        SDL_Rect r = {0, 0, SDL_HOR_RES, SDL_VER_RES};
         SDL_RenderDrawRect(m->renderer, &r);
     }
 
     /*Update the renderer with the texture containing the rendered image*/
-    SDL_RenderCopy(m->renderer, m->texture, NULL, NULL);
+    int current_win_w, current_win_h;
+    SDL_GetWindowSize(m->window, &current_win_w, &current_win_h);
+    SDL_Rect dst_rect = {0, 0, current_win_w, current_win_h};
+    SDL_RenderCopyEx(
+        m->renderer,
+        m->texture,
+        NULL,                  // 全纹理渲染
+        &dst_rect,             // 填满窗口
+        g_current_rotate_angle,// 动态旋转角度
+        NULL,                  // 中心旋转
+        SDL_FLIP_NONE          // 不翻转
+    );
+    // SDL_RenderCopy(m->renderer, m->texture, NULL, NULL);
     SDL_RenderPresent(m->renderer);
 }
+
+/**
+ * 重新初始化窗口尺寸和纹理（切换横竖屏时调用）
+ * @param m monitor_t实例
+ * @param new_angle 新的旋转角度（0/90/180/270）
+ */
+static int reset_window_texture(monitor_t *m, double new_angle)
+{
+    if (m == NULL || m->renderer == NULL) return -1;
+
+    // 1. 计算新的窗口和纹理尺寸
+    int new_tex_w, new_tex_h;
+    int new_win_w, new_win_h;
+
+    if (new_angle == 90.0 || new_angle == 270.0) {
+        // 竖屏：纹理尺寸 = 原高 × 原宽（SDL_VER_RES × SDL_HOR_RES）
+        new_tex_w = SDL_VER_RES;
+        new_tex_h = SDL_HOR_RES;
+        // 窗口尺寸 = 纹理尺寸 × 缩放比例
+        new_win_w = new_tex_w * SDL_ZOOM;
+        new_win_h = new_tex_h * SDL_ZOOM;
+    } else {
+        // 横屏：纹理尺寸 = 原宽 × 原高（SDL_HOR_RES × SDL_VER_RES）
+        new_tex_w = SDL_HOR_RES;
+        new_tex_h = SDL_VER_RES;
+        new_win_h = new_tex_h * SDL_ZOOM;
+        new_win_w = new_tex_w * SDL_ZOOM;
+    }
+
+    // 2. 更新窗口尺寸
+    SDL_SetWindowSize(m->window, new_win_w, new_win_h);
+    // 可选：让窗口居中（提升体验）
+    SDL_SetWindowPosition(m->window, SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED);
+
+    // 3. 销毁旧纹理（必须先销毁，否则内存泄漏）
+    if (m->texture != NULL){
+        SDL_DestroyTexture(m->texture);
+        m->texture = NULL;
+    }
+
+    // 4. 创建新纹理（尺寸适配新旋转角度）
+    m->texture = SDL_CreateTexture(
+        m->renderer,
+        SDL_PIXELFORMAT_ARGB8888,  // 与原纹理格式一致
+        SDL_TEXTUREACCESS_STATIC,  // 静态纹理（数据不频繁修改）
+        new_tex_w, new_tex_h       // 新纹理尺寸
+    );
+
+    // 5. 更新当前旋转角度
+    g_current_rotate_angle = new_angle;
+    LV_LOG_USER("new_angle:%.0f, new_win%d*%d, new_tex%d*%d",
+           new_angle, new_win_w, new_win_h, new_tex_w, new_tex_h);
+    return 0;
+}
+
 
 #endif /*USE_MONITOR || USE_SDL*/

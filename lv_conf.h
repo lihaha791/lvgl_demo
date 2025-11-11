@@ -49,7 +49,7 @@
 #define LV_MEM_CUSTOM 0
 #if LV_MEM_CUSTOM == 0
     /*Size of the memory available for `lv_mem_alloc()` in bytes (>= 2kB)*/
-    #define LV_MEM_SIZE (128 * 1024U)          /*[bytes]*/
+    #define LV_MEM_SIZE (10000 * 1024U)          /*[bytes]*/
 
     /*Set an address for the memory pool instead of allocating it as a normal array. Can be in external SRAM too.*/
     #define LV_MEM_ADR 0     /*0: unused*/
@@ -68,7 +68,7 @@
 
 /*Number of the intermediate memory buffer used during rendering and other internal processing mechanisms.
  *You will see an error log message if there wasn't enough buffers. */
-#define LV_MEM_BUF_MAX_NUM 16
+#define LV_MEM_BUF_MAX_NUM 30
 
 /*Use the standard `memcpy` and `memset` instead of LVGL's own functions. (Might or might not be faster).*/
 #define LV_MEMCPY_MEMSET_STD 0
@@ -78,12 +78,10 @@
  *====================*/
 
 /*Default display refresh period. LVG will redraw changed areas with this period time*/
-//#define LV_DISP_DEF_REFR_PERIOD 30      /*[ms]*/
-#define LV_DISP_DEF_REFR_PERIOD 1      /*[ms]*/
+#define LV_DISP_DEF_REFR_PERIOD    2  /*[ms]*/
 
 /*Input device read period in milliseconds*/
-//#define LV_INDEV_DEF_READ_PERIOD 30     /*[ms]*/
-#define LV_INDEV_DEF_READ_PERIOD 1     /*[ms]*/
+#define LV_INDEV_DEF_READ_PERIOD     LV_DISP_DEF_REFR_PERIOD  /*[ms]*/
 
 /*Use a custom tick source that tells the elapsed time in milliseconds.
  *It removes the need to manually update the tick with `lv_tick_inc()`)*/
@@ -186,7 +184,7 @@
 #if LV_USE_GPU_SDL
     #define LV_GPU_SDL_INCLUDE_PATH <SDL2/SDL.h>
     /*Texture cache size, 8MB by default*/
-    #define LV_GPU_SDL_LRU_SIZE (1024 * 1024 * 8)
+    #define LV_GPU_SDL_LRU_SIZE (1024 * 1024 * 20)
     /*Custom blend mode for mask drawing, disable if you need to link with older SDL2 lib*/
     #define LV_GPU_SDL_CUSTOM_BLEND_MODE (SDL_VERSION_ATLEAST(2, 0, 6))
 #endif
@@ -238,7 +236,7 @@
 
 /*Add a custom handler when assert happens e.g. to restart the MCU*/
 #define LV_ASSERT_HANDLER_INCLUDE <stdint.h>
-#define LV_ASSERT_HANDLER break;   /*Halt by default*/
+#define LV_ASSERT_HANDLER while(1); /*Halt by default*/
 /*-------------
  * Others
  *-----------*/
@@ -682,7 +680,7 @@
  * DEMO USAGE
  ====================*/
 /*Show some widget. It might be required to increase `LV_MEM_SIZE` */
-#define LV_USE_DEMO_WIDGETS        0
+#define LV_USE_DEMO_WIDGETS        1
 #if LV_USE_DEMO_WIDGETS
     #define LV_DEMO_WIDGETS_SLIDESHOW  0   /*Create a slideshow*/
 #endif
@@ -691,29 +689,29 @@
 #define LV_USE_DEMO_KEYPAD_AND_ENCODER     0
 
 /*Benchmark your system*/
-#define LV_USE_DEMO_BENCHMARK   0
+#define LV_USE_DEMO_BENCHMARK   1
 
 /*Stress test for LVGL*/
-#define LV_USE_DEMO_STRESS      0
+#define LV_USE_DEMO_STRESS      1
 
 /*Music player demo*/
-#define LV_USE_DEMO_MUSIC 0
+#define LV_USE_DEMO_MUSIC 1
 #if LV_USE_DEMO_MUSIC
     #define LV_DEMO_MUSIC_SQUARE    0
     #define LV_DEMO_MUSIC_LANDSCAPE 0
     #define LV_DEMO_MUSIC_ROUND     0
-    #define LV_DEMO_MUSIC_LARGE     0
+    #define LV_DEMO_MUSIC_LARGE     1
     #define LV_DEMO_MUSIC_AUTO_PLAY 0
 #endif
 ////////////////////////////////////////////////////////////
 
-/*打印机 demo*/
-#define LV_USE_DEMO_Printer     0
+/*打印机*/
+#define LV_USE_DEMO_Printer     1
 
 /*游戏*/
 #define LV_USE_DEMO_Playing     1
 #if LV_USE_DEMO_Playing
-    #define LV_DEMO_Playing_Triple_Tetris    1 /*俄罗斯方块*/
+    #define LV_DEMO_Playing_Tetris    1 /*俄罗斯方块*/
 #endif
 
 

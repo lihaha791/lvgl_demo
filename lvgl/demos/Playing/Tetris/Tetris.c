@@ -6,9 +6,9 @@
 /*********************
  *      INCLUDES
  *********************/
-#include "Triple_Tetris.h"
+#include "Tetris.h"
 
-#if LV_USE_DEMO_Playing && LV_DEMO_Playing_Triple_Tetris
+#if LV_USE_DEMO_Playing && LV_DEMO_Playing_Tetris
 
 static lv_color_t game_canvas_buf[CANVAS_W * CANVAS_H]; // 画布缓存
 static GameBlock_t g_game_block;                        // 游戏方块管理对象
@@ -20,27 +20,58 @@ static lv_obj_t *game_over_cont = NULL;   // 提示容器
 static lv_obj_t *game_over_label = NULL;  // 提示文本
 static lv_obj_t *game_restart_btn = NULL; // 重启按钮
 lv_timer_t *refresh_all_timer;
+
 // 7种标准方块形状（4x4，1=有方块，0=无方块）
 static const uint8_t g_block_shapes[7][4][4] = {
-    {{0, 0, 0, 0}, {1, 1, 1, 1}, {0, 0, 0, 0}, {0, 0, 0, 0}}, // I型
-    {{1, 1, 0, 0}, {1, 1, 0, 0}, {0, 0, 0, 0}, {0, 0, 0, 0}}, // O型
-    {{0, 1, 0, 0}, {1, 1, 1, 0}, {0, 0, 0, 0}, {0, 0, 0, 0}}, // T型
-    {{0, 0, 1, 0}, {1, 1, 1, 0}, {0, 0, 0, 0}, {0, 0, 0, 0}}, // L型
-    {{1, 0, 0, 0}, {1, 1, 1, 0}, {0, 0, 0, 0}, {0, 0, 0, 0}}, // J型
-    {{0, 1, 1, 0}, {1, 1, 0, 0}, {0, 0, 0, 0}, {0, 0, 0, 0}}, // S型
-    {{1, 1, 0, 0}, {0, 1, 1, 0}, {0, 0, 0, 0}, {0, 0, 0, 0}}  // Z型
+    {{0, 0, 0, 0},
+     {1, 1, 1, 1},
+     {0, 0, 0, 0},
+     {0, 0, 0, 0}}, // I型
+
+    {{1, 1, 0, 0},
+     {1, 1, 0, 0},
+     {0, 0, 0, 0},
+     {0, 0, 0, 0}}, // O型
+
+    {{0, 1, 0, 0},
+     {1, 1, 1, 0},
+     {0, 0, 0, 0},
+     {0, 0, 0, 0}}, // T型
+
+    {{0, 0, 1, 0},
+     {1, 1, 1, 0},
+     {0, 0, 0, 0},
+     {0, 0, 0, 0}}, // L型
+
+    {{1, 0, 0, 0},
+     {1, 1, 1, 0},
+     {0, 0, 0, 0},
+     {0, 0, 0, 0}}, // J型
+
+    {{0, 1, 1, 0},
+     {1, 1, 0, 0},
+     {0, 0, 0, 0},
+     {0, 0, 0, 0}}, // S型
+
+    {{1, 1, 0, 0},
+     {0, 1, 1, 0},
+     {0, 0, 0, 0},
+     {0, 0, 0, 0}} // Z型
 };
 
 // 方块颜色表（16位色，0=背景白，1-6=方块色）
-// static const lv_color_t g_block_colors[] = {
-//     lv_color_hex(0xFFFFFF), // 0：白色（背景）
-//     lv_color_hex(0xFF0000), // 1：红色
-//     lv_color_hex(0x00FF00), // 2：绿色
-//     lv_color_hex(0x0000FF), // 3：蓝色
-//     lv_color_hex(0xFFFF00), // 4：黄色
-//     lv_color_hex(0xFF00FF), // 5：紫色
-//     lv_color_hex(0x00FFFF)  // 6：青色
-// };
+static lv_color_t g_block_colors[7];
+
+void g_block_colors_init(void)
+{
+    g_block_colors[0] = lv_color_hex(0xFFFFFF); // 0：白色（背景）
+    g_block_colors[1] = lv_color_hex(0xFF0000); // 1：红色
+    g_block_colors[2] = lv_color_hex(0x00FF00); // 2：绿色
+    g_block_colors[3] = lv_color_hex(0x0000FF); // 3：蓝色
+    g_block_colors[4] = lv_color_hex(0xFFFF00); // 4：黄色
+    g_block_colors[5] = lv_color_hex(0xFF00FF); // 5：紫色
+    g_block_colors[6] = lv_color_hex(0x00FFFF); // 6：青色
+}
 
 /**
  * @brief 创建并初始化游戏主区域画布
@@ -101,8 +132,9 @@ static void draw_grid(lv_obj_t *canvas, uint8_t col, uint8_t row, uint8_t color_
 
     lv_draw_rect_dsc_t grid_dsc;
     lv_draw_rect_dsc_init(&grid_dsc);
-    grid_dsc.bg_color = lv_color_hex(0x00FFFF);
-    lv_canvas_draw_rect(canvas, x, y, BLOCK_SIZE - 2, BLOCK_SIZE - 2, &grid_dsc);
+    // grid_dsc.bg_color = lv_color_hex(0x00FFFF);
+    grid_dsc.bg_color = g_block_colors[color_idx];
+    lv_canvas_draw_rect(canvas, x, y, BLOCK_SIZE - 1, BLOCK_SIZE - 1, &grid_dsc);
 }
 
 // 7. 刷新全部界面（游戏循环中定时调用，如每100ms一次，处理方块下落）
@@ -199,25 +231,9 @@ void game_block_init(lv_obj_t *canvas)
 }
 
 #if 0
-// （后续游戏逻辑中用以下API刷新方块）
-// 示例：绘制单个方块（x_col=列号，y_row=行号，color=方块颜色）
-// void draw_single_block(lv_obj_t *canvas, uint8_t x_col, uint8_t y_row, lv_color_t color)
-// {
-//     int32_t x = x_col * BLOCK_SIZE;
-//     int32_t y = y_row * BLOCK_SIZE;
-//     // 画填充矩形（即单个方块，比格子小1px，避免覆盖网格线）
-//     lv_canvas_fill_rect(canvas, x+1, y+1, BLOCK_SIZE-2, BLOCK_SIZE-2, color);
-//     lv_refr_now(lv_obj_get_screen(canvas));  // 局部刷新
-// }
 
 
-
-
-
-
-
-
-// 2. 方块左移函数（绑定“左移”按键，调用前先检测碰撞，无碰撞才左移）
+// 方块左移函数（绑定“左移”按键，调用前先检测碰撞，无碰撞才左移）
 void game_block_move_left(void)
 {
   // 目标位置：当前x减1，y不变
@@ -232,7 +248,7 @@ void game_block_move_left(void)
   }
 }
 
-// 3. 方块右移函数（绑定“右移”按键，逻辑与左移对称）
+// 方块右移函数（绑定“右移”按键，逻辑与左移对称）
 void game_block_move_right(void)
 {
   // 目标位置：当前x加1，y不变
@@ -246,7 +262,7 @@ void game_block_move_right(void)
   }
 }
 
-// 4. 辅助函数：方块旋转（将4x4形状数组顺时针旋转90度，返回旋转后的形状）
+// 方块旋转（将4x4形状数组顺时针旋转90度，返回旋转后的形状）
 static void game_block_rotate_shape(uint8_t src_shape[4][4], uint8_t dest_shape[4][4])
 {
   // 顺时针旋转逻辑：原(x,y) → 新(y, 3-x)（4x4数组通用旋转公式）
@@ -275,110 +291,6 @@ void game_block_rotate(void)
   }
 }
 
-
-
-
-// 2. 核心消行逻辑（识别满行→消除→上方方块补位，返回消行数量，用于计算分数）
-static uint8_t game_block_clear_lines(void)
-{
-  uint8_t full_lines[GAME_ROW] = {0}; // 标记满行：1=满行，0=非满行
-  uint8_t full_line_cnt = 0;          // 满行总数量
-
-  // 步骤1：遍历堆积地图，识别所有满行（从下往上遍历，符合视觉逻辑）
-  for (uint8_t row = 0; row < GAME_ROW; row++)
-  {
-    uint8_t is_full = 1; // 假设当前行为满行，再逐一验证
-    for (uint8_t col = 0; col < GAME_COL; col++)
-    {
-      if (g_game_block.stack_map[row][col] == 0)
-      { // 有1个格子为空，不是满行
-        is_full = 0;
-        break;
-      }
-    }
-    if (is_full == 1)
-    {
-      full_lines[row] = 1; // 标记当前行为满行
-      full_line_cnt++;     // 满行数量+1
-    }
-  }
-
-  // 步骤2：消除满行，并将上方非满行往下“落”，补满空位（无闪烁，过渡自然）
-  if (full_line_cnt > 0)
-  {
-    uint8_t target_row = GAME_ROW - 1; // 从最下方开始，接收上方下落的行
-    // 从下往上遍历，跳过满行，保留非满行
-    for (uint8_t row = GAME_ROW - 1; row >= 0; row--)
-    {
-      if (full_lines[row] == 0)
-      { // 当前行非满行，复制到target_row
-        memcpy(g_game_block.stack_map[target_row], g_game_block.stack_map[row],
-               sizeof(g_game_block.stack_map[0]));
-        target_row--; // 接收行上移1行
-      }
-    }
-    // 补全顶部空行（消除满行后，顶部会出现空行，设为0即可）
-    while (target_row >= 0)
-    {
-      memset(g_game_block.stack_map[target_row], 0, sizeof(g_game_block.stack_map[0]));
-      target_row--;
-    }
-  }
-
-  return full_line_cnt; // 返回本次消行数量，用于计算分数
-}
-
-// 3. 消行+分数更新联动函数（必须在“方块固定后”调用，即game_block_move_down中）
-void game_clear_lines_and_update_score(void)
-{
-  // 步骤1：执行消行，获取本次消行数量
-  uint8_t clear_cnt = game_block_clear_lines();
-  if (clear_cnt == 0)
-    return; // 无满行，直接返回，不更新分数
-
-  // 步骤2：按消行数量计算加分（消行越多，单行列数分越高，符合游戏规则）
-  switch (clear_cnt)
-  {
-  case 1:
-    g_game_score.score += 100; // 消1行加100分
-    break;
-  case 2:
-    g_game_score.score += 300; // 消2行加300分（鼓励多消行）
-    break;
-  case 3:
-    g_game_score.score += 600; // 消3行加600分
-    break;
-  case 4:
-    g_game_score.score += 1000; // 消4行（Tetris）加1000分
-    break;
-  default:
-    break;
-  }
-
-  // 步骤3：（可选）等级升级逻辑（分数满2000分升1级，等级越高下落越快）
-  uint8_t new_level = (g_game_score.score / 2000) + 1;
-  if (new_level > g_game_score.level)
-  {
-    g_game_score.level = new_level;
-    // 后续可在这里修改定时器周期（如等级2时，下落定时器从1s改为800ms，加快速度）
-  }
-
-  // 步骤4：刷新LVGL分数标签，让分数/等级实时显示在屏幕上
-  if (g_game_score.score_label != NULL)
-  {
-    lv_label_set_text_fmt(g_game_score.score_label, "Score: %d | Level: %d",
-                          g_game_score.score, g_game_score.level);
-    // （可选）刷新标签所在屏幕，确保立即显示（部分LVGL版本需手动触发）
-    lv_refr_now(lv_obj_get_screen(g_game_score.score_label));
-  }
-}
-
-
-
-// 复用之前的宏定义、全局对象（无需重复定义，确保一致）
-// #define BLOCK_SIZE    16  #define GAME_COL      10  #define GAME_ROW      20
-// static GameBlock_t g_game_block;  static GameScore_t g_game_score;
-// 新增：全局游戏状态（标记运行/结束，控制定时器、按键响应）
 
 
 // 1. 核心：游戏结束判断函数（返回1=游戏结束，0=正常）
@@ -542,56 +454,7 @@ void game_block_move_down(void)
 }
 */
 
-#include "stm32f1xx_hal.h" // 需替换为你的STM32型号对应的HAL头文件（如F4为stm32f4xx_hal.h）
-#include "lvgl.h"
-#include <string.h>
-#include <stdlib.h>
 
-// ###########################################################################
-// 1. 全局宏定义（统一配置，后续可灵活调整）
-// ###########################################################################
-#define BLOCK_SIZE 16                    // 单个方块像素尺寸（适配240x320等小屏）
-#define GAME_COL 10                      // 游戏区列数（标准10列）
-#define GAME_ROW 20                      // 游戏区行数（标准20行）
-#define CANVAS_W (GAME_COL * BLOCK_SIZE) // 游戏画布宽度
-#define CANVAS_H (GAME_ROW * BLOCK_SIZE) // 游戏画布高度
-#define FALL_TIMER &htim2                // 方块下落定时器句柄（需替换为你项目中的定时器，如&htim3）
-
-// ###########################################################################
-// 2. 全局数据结构（游戏状态、方块、分数管理，跨函数调用）
-// ###########################################################################
-
-// 方块管理结构体
-typedef struct
-{
-  lv_obj_t *canvas;                      // 关联游戏画布
-  uint8_t stack_map[GAME_ROW][GAME_COL]; // 堆积方块地图（0=空，非0=颜色索引）
-  uint8_t curr_block_shape[4][4];        // 当前下落方块形状（4x4）
-  uint8_t curr_block_color;              // 当前方块颜色索引
-  int8_t curr_block_x;                   // 当前方块列偏移（游戏区）
-  int8_t curr_block_y;                   // 当前方块行偏移（游戏区）
-} GameBlock_t;
-static GameBlock_t g_game_block;
-
-// 分数管理结构体
-typedef struct
-{
-  lv_obj_t *score_label; // 关联LVGL分数标签
-  uint32_t score;        // 当前分数
-  uint8_t level;         // 当前等级（分数满2000升1级）
-} GameScore_t;
-static GameScore_t g_game_score;
-
-
-
-
-// ###########################################################################
-// 3. 硬件相关声明（需用户根据项目补充实现）
-// ###########################################################################
-TIM_HandleTypeDef htim2;        // 需替换为你项目中的定时器句柄（与FALL_TIMER一致）
-// LVGL显示/输入设备初始化（用户已实现，此处声明）
-static void lv_port_disp_init(void);
-static void lv_port_indev_init(void);
 
 // ###########################################################################
 // 4. 游戏核心工具函数（碰撞检测、形状旋转、单个格子绘制）
@@ -636,7 +499,6 @@ static void game_block_rotate_shape(uint8_t src_shape[4][4], uint8_t dest_shape[
 // 5. 游戏UI模块初始化（画布、分数标签、Game Over提示）
 // ###########################################################################
 // 游戏主画布初始化（返回画布对象）
-static lv_color_t game_canvas_buf[CANVAS_W * CANVAS_H]; // 画布缓存（静态防栈溢出）
 lv_obj_t *game_canvas_init(void)
 {
   lv_obj_t *canvas = lv_canvas_create(lv_scr_act());
@@ -847,25 +709,6 @@ static uint8_t game_check_over(void)
 
 
 
-// ###########################################################################
-// 8. 中断服务函数（定时器+按键，需用户匹配GPIO/定时器）
-// ###########################################################################
-// 方块下落定时器中断（需与FALL_TIMER句柄一致，如TIM2_IRQHandler）
-void TIM2_IRQHandler(void)
-{
-  HAL_TIM_IRQHandler(&htim2);
-}
-
-// 定时器中断回调（HAL库自动调用，触发方块下落）
-void HAL_TIM_PeriodElapsedCallback(TIM_HandleTypeDef *htim)
-{
-  if (htim->Instance == TIM2)
-  { // 需替换为你的定时器实例（如TIM3）
-    game_block_move_down();
-  }
-}
-
-
 // 按键中断回调（匹配上述GPIO，执行对应操作）
 void HAL_GPIO_EXTI_Callback(uint16_t GPIO_Pin)
 {
@@ -988,6 +831,102 @@ void game_block_move_down(void)
   game_block_refresh_all();
 }
 */
+
+// 2. 核心消行逻辑（识别满行→消除→上方方块补位，返回消行数量，用于计算分数）
+static uint8_t game_block_clear_lines(void)
+{
+    uint8_t full_lines[GAME_ROW] = {0}; // 标记满行：1=满行，0=非满行
+    uint8_t full_line_cnt = 0;          // 满行总数量
+
+    // 步骤1：遍历堆积地图，识别所有满行（从下往上遍历，符合视觉逻辑）
+    for (uint8_t row = 0; row < GAME_ROW; row++)
+    {
+        uint8_t is_full = 1; // 假设当前行为满行，再逐一验证
+        for (uint8_t col = 0; col < GAME_COL; col++)
+        {
+            if (g_game_block.stack_map[row][col] == 0)
+            { // 有1个格子为空，不是满行
+                is_full = 0;
+                break;
+            }
+        }
+        if (is_full == 1)
+        {
+            full_lines[row] = 1; // 标记当前行为满行
+            full_line_cnt++;     // 满行数量+1
+        }
+    }
+
+    // 步骤2：消除满行，并将上方非满行往下“落”，补满空位（无闪烁，过渡自然）
+    if (full_line_cnt > 0)
+    {
+        uint8_t target_row = GAME_ROW - 1; // 从最下方开始，接收上方下落的行
+        // 从下往上遍历，跳过满行，保留非满行
+        for (uint8_t row = GAME_ROW - 1; row >= 0; row--)
+        {
+            if (full_lines[row] == 0)
+            { // 当前行非满行，复制到target_row
+                memcpy(g_game_block.stack_map[target_row], g_game_block.stack_map[row],
+                       sizeof(g_game_block.stack_map[0]));
+                target_row--; // 接收行上移1行
+            }
+        }
+        // 补全顶部空行（消除满行后，顶部会出现空行，设为0即可）
+        while (target_row >= 0)
+        {
+            memset(g_game_block.stack_map[target_row], 0, sizeof(g_game_block.stack_map[0]));
+            target_row--;
+        }
+    }
+
+    return full_line_cnt; // 返回本次消行数量，用于计算分数
+}
+
+// 3. 消行+分数更新联动函数（必须在“方块固定后”调用，即game_block_move_down中）
+void game_clear_lines_and_update_score(void)
+{
+    // 步骤1：执行消行，获取本次消行数量
+    uint8_t clear_cnt = game_block_clear_lines();
+    if (clear_cnt == 0)
+        return; // 无满行，直接返回，不更新分数
+
+    // 步骤2：按消行数量计算加分（消行越多，单行列数分越高，符合游戏规则）
+    switch (clear_cnt)
+    {
+    case 1:
+        g_game_score.score += 100; // 消1行加100分
+        break;
+    case 2:
+        g_game_score.score += 300; // 消2行加300分（鼓励多消行）
+        break;
+    case 3:
+        g_game_score.score += 600; // 消3行加600分
+        break;
+    case 4:
+        g_game_score.score += 1000; // 消4行（Tetris）加1000分
+        break;
+    default:
+        break;
+    }
+
+    // 步骤3：（可选）等级升级逻辑（分数满2000分升1级，等级越高下落越快）
+    uint8_t new_level = (g_game_score.score / 2000) + 1;
+    if (new_level > g_game_score.level)
+    {
+        g_game_score.level = new_level;
+        // 后续可在这里修改定时器周期（如等级2时，下落定时器从1s改为800ms，加快速度）
+    }
+
+    // 步骤4：刷新LVGL分数标签，让分数/等级实时显示在屏幕上
+    if (g_game_score.score_label != NULL)
+    {
+        lv_label_set_text_fmt(g_game_score.score_label, "Score: %d | Level: %d",
+                              g_game_score.score, g_game_score.level);
+        // （可选）刷新标签所在屏幕，确保立即显示（部分LVGL版本需手动触发）
+        // lv_refr_now(lv_obj_get_screen(g_game_score.score_label));
+    }
+}
+
 // 方块下落（定时器中断调用）
 void game_block_move_down(void)
 {
@@ -1026,7 +965,7 @@ void game_block_move_down(void)
             return;
         }
         // 消行+更新分数
-        // game_clear_lines_and_update_score();
+        game_clear_lines_and_update_score();
     }
     else
     {
@@ -1103,18 +1042,16 @@ void game_block_refresh_all_timer(lv_timer_t *timer)
     game_block_move_down();
 }
 
-int Playing_Triple_Tetris_init(void)
+int Playing_Tetris_init(void)
 {
-    // Write codes scrHome
-    lv_obj_t *canvasHome = lv_obj_create(NULL);
+    // 背景
+    lv_obj_t *canvasHome = lv_obj_create(lv_scr_act());
     lv_obj_set_size(canvasHome, lv_disp_get_hor_res(NULL), lv_disp_get_ver_res(NULL));
     lv_obj_set_scrollbar_mode(canvasHome, LV_SCROLLBAR_MODE_OFF);
-
-    // Write style for scrHome, Part: LV_PART_MAIN, State: LV_STATE_DEFAULT.
     lv_obj_set_style_bg_opa(canvasHome, 255, LV_PART_MAIN | LV_STATE_DEFAULT);
+    // lv_obj_set_style_bg_grad_dir(canvasHome, LV_GRAD_DIR_VER, LV_PART_MAIN | LV_STATE_DEFAULT);
     lv_obj_set_style_bg_color(canvasHome, lv_color_hex(0x3e5e86), LV_PART_MAIN | LV_STATE_DEFAULT);
-    lv_obj_set_style_bg_grad_dir(canvasHome, LV_GRAD_DIR_NONE, LV_PART_MAIN | LV_STATE_DEFAULT);
-    lv_scr_load(canvasHome);
+    // lv_obj_set_style_bg_grad_color(canvasHome, lv_color_hex(0xfbb829), LV_PART_MAIN | LV_STATE_DEFAULT);
 
     // 游戏模块初始化（严格按此顺序，不可颠倒）
     lv_obj_t *game_canvas = game_canvas_init();        // 1. 初始化画布
@@ -1123,8 +1060,8 @@ int Playing_Triple_Tetris_init(void)
     game_over_init();                                  // 4. 初始化Game Over UI
     // srand(HAL_GetTick());                              // 5. 随机数种子（方块形状随机）
     game_block_init(game_canvas); // 6. 初始化方块（最后调用，依赖画布）
-
-    refresh_all_timer = lv_timer_create(game_block_refresh_all_timer, 10, NULL);
+    g_block_colors_init();
+    refresh_all_timer = lv_timer_create(game_block_refresh_all_timer, 50, NULL);
 }
 
 #endif

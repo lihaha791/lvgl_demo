@@ -432,7 +432,7 @@ void setup_scr_scrHome(lv_ui *ui)
     lv_obj_set_style_shadow_width(ui->scrHome_clock_1.clock, 0, LV_PART_MAIN|LV_STATE_DEFAULT);
     if (!ui->scrHome_clock_1.timer_enabled)
     {
-        lv_timer_create(scrHome_clock_1_timer, 1000, ui);
+        lv_timer_create(scrHome_clock_1_timer, 1, ui);
         // lv_timer_create(NiMingSendData_timer, 1000, ui);
         ui->scrHome_clock_1.timer_enabled = true;
     }

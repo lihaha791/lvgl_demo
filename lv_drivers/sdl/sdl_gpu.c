@@ -86,7 +86,7 @@ void sdl_init(void)
 
     SDL_StartTextInput();
 
-    lv_timer_create(sdl_event_handler, 1, NULL);
+    lv_timer_create(sdl_event_handler, LV_INDEV_DEF_READ_PERIOD, NULL);
 }
 
 void sdl_disp_drv_init(lv_disp_drv_t * disp_drv, lv_coord_t hor_res, lv_coord_t ver_res)
@@ -177,46 +177,46 @@ static void sdl_event_handler(lv_timer_t * t)
 
         switch (event.type) {
             case SDL_WINDOWEVENT: {
-                SDL_Window * window = SDL_GetWindowFromID(event.window.windowID);
+                    SDL_Window * window = SDL_GetWindowFromID(event.window.windowID);
                 switch (event.window.event) {
 #if SDL_VERSION_ATLEAST(2, 0, 5)
                     case SDL_WINDOWEVENT_TAKE_FOCUS:
 #endif
-                    case SDL_WINDOWEVENT_EXPOSED:
+                        case SDL_WINDOWEVENT_EXPOSED:
                         for (lv_disp_t *cur = lv_disp_get_next(NULL); cur; cur = lv_disp_get_next(cur)) {
-                            window_update(cur->driver, cur->driver->draw_buf->buf_act);
-                        }
-                        break;
+                                window_update(cur->driver, cur->driver->draw_buf->buf_act);
+                            }
+                            break;
                     case SDL_WINDOWEVENT_SIZE_CHANGED: {
                         for (lv_disp_t *cur = lv_disp_get_next(NULL); cur; cur = lv_disp_get_next(cur)) {
-                            lv_draw_sdl_drv_param_t *param = cur->driver->user_data;
-                            SDL_Renderer *renderer = SDL_GetRenderer(window);
-                            if (param->renderer != renderer) continue;
-                            int w, h;
-                            SDL_GetWindowSize(window, &w, &h);
-                            sdl_display_resize(cur, w, h);
-                        }
-                        break;
+                                lv_draw_sdl_drv_param_t *param = cur->driver->user_data;
+                                SDL_Renderer *renderer = SDL_GetRenderer(window);
+                                if (param->renderer != renderer) continue;
+                                int w, h;
+                                SDL_GetWindowSize(window, &w, &h);
+                                sdl_display_resize(cur, w, h);
+                            }
+                            break;
                     }
                     case SDL_WINDOWEVENT_CLOSE: {
                         for (lv_disp_t *cur = lv_disp_get_next(NULL); cur; ) {
-                            lv_disp_t * tmp = cur;
-                            cur = lv_disp_get_next(tmp);
-                            monitor_t * m = tmp->driver->user_data;
-                            SDL_Renderer *renderer = SDL_GetRenderer(window);
-                            if (m->drv_param.renderer != renderer) continue;
-                            SDL_DestroyTexture(tmp->driver->draw_buf->buf1);
-                            SDL_DestroyRenderer(m->drv_param.renderer);
-                            lv_disp_remove(tmp);
-                        }
+                                lv_disp_t * tmp = cur;
+                                cur = lv_disp_get_next(tmp);
+                                monitor_t * m = tmp->driver->user_data;
+                                SDL_Renderer *renderer = SDL_GetRenderer(window);
+                                if (m->drv_param.renderer != renderer) continue;
+                                SDL_DestroyTexture(tmp->driver->draw_buf->buf1);
+                                SDL_DestroyRenderer(m->drv_param.renderer);
+                                lv_disp_remove(tmp);
+                            }
 
-                        break;
+                            break;
                     }
                     default:
-                        break;
+                    break;
                 }
                 break;
-            }
+        }
         }
     }
 
