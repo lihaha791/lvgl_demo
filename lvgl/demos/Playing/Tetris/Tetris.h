@@ -24,9 +24,12 @@ extern "C" {
  *      DEFINES
  *********************/
 
-#define BLOCK_SIZE 16                    // 单个方块/格子的像素尺寸（16px适配多数小屏）
-#define GAME_COL 30                      // 游戏区列数（标准俄罗斯方块10列）
-#define GAME_ROW 49                      // 游戏区行数（标准俄罗斯方块20行）
+// #define BLOCK_SIZE 16                    // 单个方块/格子的像素尺寸（16px适配多数小屏）
+// #define GAME_COL 30                      // 游戏区列数（标准俄罗斯方块10列）
+// #define GAME_ROW 49                      // 游戏区行数（标准俄罗斯方块20行）
+#define BLOCK_SIZE 38                    // 单个方块/格子的像素尺寸（16px适配多数小屏）
+#define GAME_COL 15                      // 游戏区列数（标准俄罗斯方块10列）
+#define GAME_ROW 20                      // 游戏区行数（标准俄罗斯方块20行）
 #define CANVAS_W (GAME_COL * BLOCK_SIZE) // 游戏区画布宽度
 #define CANVAS_H (GAME_ROW * BLOCK_SIZE) // 游戏区画布高度
 /**********************
@@ -36,9 +39,12 @@ extern "C" {
 typedef struct // 核心数据结构（管理游戏方块状态，全局定义，方便游戏循环调用）
 {
   lv_obj_t *canvas;                      // 关联游戏主画布（来自上一步game_canvas_init的返回值）
+  lv_obj_t *canvas2;
   uint8_t stack_map[GAME_ROW][GAME_COL]; // 堆积方块地图：0=空，非0=对应颜色索引
   uint8_t curr_block_shape[4][4];        // 当前下落方块形状（4x4数组足够容纳所有标准形状）
   uint8_t curr_block_color;              // 当前方块颜色索引
+  uint8_t curr_block_shape2[4][4];        // 下个下落方块形状（4x4数组足够容纳所有标准形状）
+  uint8_t curr_block_color2;              // 下个方块颜色索引
   int8_t curr_block_x;                   // 当前方块左上角在游戏区的列坐标（0~GAME_COL-4）
   int8_t curr_block_y;                   // 当前方块左上角在游戏区的行坐标（0~GAME_ROW-4）
 } GameBlock_t;
@@ -60,9 +66,8 @@ typedef enum  // 游戏状态
  * GLOBAL PROTOTYPES
  **********************/
 
-lv_obj_t *game_canvas_init(void);
-lv_obj_t *game_score_label_create(void);
-
+void canvas_draw_line(lv_obj_t *canvas);
+lv_obj_t *game_score_label_create(lv_obj_t * obj);
 
 int Playing_Tetris_init(void);
 void game_trigger_over(void);

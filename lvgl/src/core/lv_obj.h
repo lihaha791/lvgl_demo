@@ -41,13 +41,13 @@ struct _lv_obj_t;
 enum {
     LV_STATE_DEFAULT     =  0x0000,/*默认状态（无任何特殊状态）*/
     LV_STATE_CHECKED     =  0x0001,/*选中状态*/
-    LV_STATE_FOCUSED     =  0x0002,/*聚焦状态*/
+    LV_STATE_FOCUSED     =  0x0002,/*焦点状态*/
     LV_STATE_FOCUS_KEY   =  0x0004,
-    LV_STATE_EDITED      =  0x0008,
-    LV_STATE_HOVERED     =  0x0010,
-    LV_STATE_PRESSED     =  0x0020,
-    LV_STATE_SCROLLED    =  0x0040,
-    LV_STATE_DISABLED    =  0x0080,
+    LV_STATE_EDITED      =  0x0008,/*编辑状态*/
+    LV_STATE_HOVERED     =  0x0010,/*悬浮状态*/
+    LV_STATE_PRESSED     =  0x0020,/*按压状态*/
+    LV_STATE_SCROLLED    =  0x0040,/*滚动状态*/
+    LV_STATE_DISABLED    =  0x0080,/*禁用状态*/
 
     LV_STATE_USER_1      =  0x1000,
     LV_STATE_USER_2      =  0x2000,

@@ -10,9 +10,10 @@
 
 #if LV_USE_DEMO_Playing && LV_DEMO_Playing_Tetris
 
-static lv_color_t game_canvas_buf[CANVAS_W * CANVAS_H]; // 画布缓存
-static GameBlock_t g_game_block;                        // 游戏方块管理对象
-static GameScore_t g_game_score;                        // 分数对象
+static lv_color_t game_canvas_buf[CANVAS_W * CANVAS_H];              // 画布缓存
+static lv_color_t game_canvas_buf2[BLOCK_SIZE * 6 * BLOCK_SIZE * 4]; // 画布缓存
+static GameBlock_t g_game_block;                                     // 游戏方块管理对象
+static GameScore_t g_game_score;                                     // 分数对象
 static GameState_t g_game_state = GAME_STATE_RUNNING;
 
 // Game Over UI对象（全局，方便显示/隐藏）
@@ -28,34 +29,34 @@ static const uint8_t g_block_shapes[7][4][4] = {
      {0, 0, 0, 0},
      {0, 0, 0, 0}}, // I型
 
-    {{1, 1, 0, 0},
-     {1, 1, 0, 0},
-     {0, 0, 0, 0},
+    {{0, 0, 0, 0},
+     {0, 1, 1, 0},
+     {0, 1, 1, 0},
      {0, 0, 0, 0}}, // O型
 
-    {{0, 1, 0, 0},
+    {{0, 0, 0, 0},
+     {0, 1, 0, 0},
      {1, 1, 1, 0},
-     {0, 0, 0, 0},
      {0, 0, 0, 0}}, // T型
 
-    {{0, 0, 1, 0},
+    {{0, 0, 0, 0},
+     {0, 0, 1, 0},
      {1, 1, 1, 0},
-     {0, 0, 0, 0},
      {0, 0, 0, 0}}, // L型
 
-    {{1, 0, 0, 0},
+    {{0, 0, 0, 0},
+     {1, 0, 0, 0},
      {1, 1, 1, 0},
-     {0, 0, 0, 0},
      {0, 0, 0, 0}}, // J型
 
-    {{0, 1, 1, 0},
+    {{0, 0, 0, 0},
+     {0, 1, 1, 0},
      {1, 1, 0, 0},
-     {0, 0, 0, 0},
      {0, 0, 0, 0}}, // S型
 
-    {{1, 1, 0, 0},
+    {{0, 0, 0, 0},
+     {1, 1, 0, 0},
      {0, 1, 1, 0},
-     {0, 0, 0, 0},
      {0, 0, 0, 0}} // Z型
 };
 
@@ -67,38 +68,23 @@ void g_block_colors_init(void)
     g_block_colors[0] = lv_color_hex(0xFFFFFF); // 0：白色（背景）
     g_block_colors[1] = lv_color_hex(0xFF0000); // 1：红色
     g_block_colors[2] = lv_color_hex(0x00FF00); // 2：绿色
-    g_block_colors[3] = lv_color_hex(0x0000FF); // 3：蓝色
+    g_block_colors[3] = lv_color_hex(0x3170a6); // 3：蓝色
     g_block_colors[4] = lv_color_hex(0xFFFF00); // 4：黄色
     g_block_colors[5] = lv_color_hex(0xFF00FF); // 5：紫色
     g_block_colors[6] = lv_color_hex(0x00FFFF); // 6：青色
 }
 
-/**
- * @brief 创建并初始化游戏主区域画布
- *
- * @return lv_obj_t* 返回画布对象，后续游戏逻辑中用它刷新方块
- */
-lv_obj_t *game_canvas_init(void)
+/*在画布上画网格线*/
+void canvas_draw_line(lv_obj_t *canvas)
 {
-    // 创建画布（父对象为当前屏幕，后续可改为自定义主容器）
-    lv_obj_t *canvas = lv_canvas_create(lv_scr_act());
-    if (canvas == NULL) // 防创建失败
-        return NULL;
-    // 绑定缓存到画布（LVGL8.3关键API，指定缓存地址、尺寸、颜色深度）
-    lv_canvas_set_buffer(canvas, game_canvas_buf, CANVAS_W, CANVAS_H, LV_IMG_CF_TRUE_COLOR);
-    // 设置画布位置（示例：屏幕左上角,根据你的屏幕尺寸调整）
-    lv_obj_set_pos(canvas, 5, 8);
-    // 先填充画布背景（可改颜色）
-    lv_canvas_fill_bg(canvas, lv_color_hex(0x000000), LV_OPA_COVER);
-
-    lv_draw_line_dsc_t line_dsc; // 定义线条绘制样式
+    lv_draw_line_dsc_t line_dsc; // 定义线条
     lv_draw_line_dsc_init(&line_dsc);
-    line_dsc.color = lv_color_hex(0xFFA500); // 线条颜色
+    line_dsc.color = lv_color_hex(0x00FFFF); // 线条颜色
     line_dsc.width = 1;                      // 线条宽度
-    // 绘制初始网格（格子线，清晰区分游戏区域）
+    line_dsc.opa = LV_OPA_COVER;
     for (uint8_t col = 1; col < GAME_COL; col++) // 画竖线
     {
-        uint16_t x = col * BLOCK_SIZE; // 竖线x坐标
+        uint16_t x = col * BLOCK_SIZE;
         lv_point_t points_1[] = {
             {x, 0},       // 起点
             {x, CANVAS_H} // 终点
@@ -107,32 +93,29 @@ lv_obj_t *game_canvas_init(void)
     }
     for (uint8_t row = 1; row < GAME_ROW; row++) // 画横线
     {
-        int32_t y = row * BLOCK_SIZE; // 横线y坐标
+        int32_t y = row * BLOCK_SIZE;
         lv_point_t points_2[] = {
             {0, y},       // 起点
             {CANVAS_W, y} // 终点
         };
         lv_canvas_draw_line(canvas, points_2, 2, &line_dsc);
     }
-    // lv_obj_update_layout(canvas);
-
-    return canvas;
 }
 
-// 6. 核心工具函数：绘制单个格子（内部调用，无需外部触发）
+// 绘制单个格子
 static void draw_grid(lv_obj_t *canvas, uint8_t col, uint8_t row, uint8_t color_idx)
 {
+    // 防止越界（超出游戏区不绘制）
     if (col >= GAME_COL || row >= GAME_ROW)
-        return; // 防止越界（超出游戏区不绘制）
+        return;
+
     // 计算格子在画布上的像素坐标（+1、-2是为了避开网格线，保持界面清晰）
     int32_t x = col * BLOCK_SIZE + 1;
     int32_t y = row * BLOCK_SIZE + 1;
-    // 画填充矩形（单个格子），颜色从颜色表中取
-    // lv_canvas_fill_rect(canvas, x, y, BLOCK_SIZE - 2, BLOCK_SIZE - 2, lv_color_hex(0x00FFFF));
 
+    // 画填充矩形（单个格子），颜色从颜色表中取
     lv_draw_rect_dsc_t grid_dsc;
     lv_draw_rect_dsc_init(&grid_dsc);
-    // grid_dsc.bg_color = lv_color_hex(0x00FFFF);
     grid_dsc.bg_color = g_block_colors[color_idx];
     lv_canvas_draw_rect(canvas, x, y, BLOCK_SIZE - 1, BLOCK_SIZE - 1, &grid_dsc);
 }
@@ -144,34 +127,8 @@ void game_block_refresh_all(void)
     if (canvas == NULL)
         return;
 
-    // 步骤1：清空画布，重新绘制背景和网格（与game_canvas_init中一致，避免残留）
-    // lv_canvas_fill_bg(canvas, lv_color_hex(0xFFFFFF), LV_OPA_COVER);
     lv_canvas_fill_bg(canvas, lv_color_hex(0x000000), LV_OPA_COVER);
-
-    lv_draw_line_dsc_t line_dsc; // 定义线条绘制样式
-    lv_draw_line_dsc_init(&line_dsc);
-    line_dsc.color = lv_color_hex(0xFFA500); // 线条颜色
-    line_dsc.width = 1;                      // 线条宽度
-    // 绘制初始网格（格子线，清晰区分游戏区域）
-    for (uint8_t col = 1; col < GAME_COL; col++) // 画竖线
-    {
-        uint16_t x = col * BLOCK_SIZE; // 竖线x坐标
-        lv_point_t points_1[] = {
-            {x, 0},       // 起点
-            {x, CANVAS_H} // 终点
-        };
-        lv_canvas_draw_line(canvas, points_1, 2, &line_dsc);
-    }
-    for (uint8_t row = 1; row < GAME_ROW; row++) // 画横线
-    {
-        int32_t y = row * BLOCK_SIZE; // 横线y坐标
-        lv_point_t points_2[] = {
-            {0, y},       // 起点
-            {CANVAS_W, y} // 终点
-        };
-        lv_canvas_draw_line(canvas, points_2, 2, &line_dsc);
-    }
-
+    canvas_draw_line(canvas);
     // 步骤2：绘制已堆积的方块（遍历堆积地图，非0则按颜色索引绘制）
     for (uint8_t row = 0; row < GAME_ROW; row++)
     {
@@ -186,9 +143,9 @@ void game_block_refresh_all(void)
 
     // 步骤3：绘制当前下落的方块（遍历4x4形状数组，1则绘制对应颜色）
     for (uint8_t y = 0; y < 4; y++)
-    { // 遍历方块形状的y轴（4行）
+    {
         for (uint8_t x = 0; x < 4; x++)
-        { // 遍历方块形状的x轴（4列）
+        {
             // 形状数组中为1，且当前位置在游戏区内（避免超出屏幕绘制）
             if (g_game_block.curr_block_shape[y][x] == 1 &&
                 (g_game_block.curr_block_x + x) >= 0 && (g_game_block.curr_block_x + x) < GAME_COL &&
@@ -199,97 +156,64 @@ void game_block_refresh_all(void)
             }
         }
     }
-
-    // 步骤4：刷新画布，让所有绘制生效（LVGL8.3精准刷新，不占用过多资源）
-    // lv_refr_now(NULL);
 }
 
 // 5. 初始化游戏方块管理（必须在game_canvas_init之后调用，传入画布对象）
-void game_block_init(lv_obj_t *canvas)
+void game_block_init(lv_obj_t *canvas, lv_obj_t *canvas2)
 {
     memset(&g_game_block, 0, sizeof(GameBlock_t)); // 初始化全局对象
     g_game_block.canvas = canvas;                  // 关联游戏主画布
-
+    g_game_block.canvas2 = canvas2;
     // 初始化堆积地图（全部设为0，即空）
-    for (uint8_t row = 0; row < GAME_ROW; row++)
+    // for (uint8_t row = 0; row < GAME_ROW; row++)
+    // {
+    //     for (uint8_t col = 0; col < GAME_COL; col++)
+    //     {
+    //         g_game_block.stack_map[row][col] = 0;
+    //     }
+    // }
+    uint8_t rand_color;// 随机颜色
+    uint8_t rand_shape;// 随机形状
+    rand_color = (rand() % 6) + 1;
+    for (uint8_t row = GAME_ROW; row >= GAME_ROW-5; row--)
     {
         for (uint8_t col = 0; col < GAME_COL; col++)
         {
-            g_game_block.stack_map[row][col] = 0;
+            g_game_block.stack_map[row][col] = rand_color;
         }
     }
 
-    // 示例：随机生成第一个下落方块（这里简化为固定选第3种T型，颜色选索引3蓝色）
-    memcpy(g_game_block.curr_block_shape, g_block_shapes[2], sizeof(g_game_block.curr_block_shape));
-    g_game_block.curr_block_color = 3;
-    // 第一个方块初始位置：水平居中（(GAME_COL-4)/2），垂直顶部（y=-1，模拟从顶部下落）
+    // 示例：随机生成第一个下落方块
+    rand_shape = rand() % 7;
+    rand_color = (rand() % 6) + 1;
+    memcpy(g_game_block.curr_block_shape, g_block_shapes[rand_shape], sizeof(g_game_block.curr_block_shape));
+    g_game_block.curr_block_color = rand_color;
     g_game_block.curr_block_x = (GAME_COL - 4) / 2;
     g_game_block.curr_block_y = -1;
 
+    rand_shape = rand() % 7;
+    rand_color = (rand() % 6) + 1;
+    memcpy(g_game_block.curr_block_shape2, g_block_shapes[rand_shape], sizeof(g_game_block.curr_block_shape2));
+    g_game_block.curr_block_color2 = rand_color;
+    // 步骤3：绘制当前下落的方块（遍历4x4形状数组，1则绘制对应颜色）
+    for (uint8_t y = 0; y < 4; y++)
+    {
+        for (uint8_t x = 0; x < 4; x++)
+        {
+            // 形状数组中为1，且当前位置在游戏区内（避免超出屏幕绘制）
+            if (g_game_block.curr_block_shape2[y][x] == 1)
+            {
+                // 绘制：游戏区列=方块x偏移+形状x，游戏区行=方块y偏移+形状y
+                draw_grid(g_game_block.canvas2, x + 1, y, g_game_block.curr_block_color2);
+            }
+        }
+    }
+
     // 首次绘制：先画堆积方块（初始为空，实际是画背景网格），再画当前下落方块
-    game_block_refresh_all();
+    // game_block_refresh_all();
 }
 
 #if 0
-
-
-// 方块左移函数（绑定“左移”按键，调用前先检测碰撞，无碰撞才左移）
-void game_block_move_left(void)
-{
-  // 目标位置：当前x减1，y不变
-  int8_t target_x = g_game_block.curr_block_x - 1;
-  int8_t target_y = g_game_block.curr_block_y;
-
-  // 检测碰撞：无碰撞才执行左移
-  if (game_block_check_collision(target_x, target_y, g_game_block.curr_block_shape) == 0)
-  {
-    g_game_block.curr_block_x = target_x;
-    game_block_refresh_all(); // 刷新界面，显示左移效果
-  }
-}
-
-// 方块右移函数（绑定“右移”按键，逻辑与左移对称）
-void game_block_move_right(void)
-{
-  // 目标位置：当前x加1，y不变
-  int8_t target_x = g_game_block.curr_block_x + 1;
-  int8_t target_y = g_game_block.curr_block_y;
-
-  if (game_block_check_collision(target_x, target_y, g_game_block.curr_block_shape) == 0)
-  {
-    g_game_block.curr_block_x = target_x;
-    game_block_refresh_all();
-  }
-}
-
-// 方块旋转（将4x4形状数组顺时针旋转90度，返回旋转后的形状）
-static void game_block_rotate_shape(uint8_t src_shape[4][4], uint8_t dest_shape[4][4])
-{
-  // 顺时针旋转逻辑：原(x,y) → 新(y, 3-x)（4x4数组通用旋转公式）
-  for (uint8_t y = 0; y < 4; y++)
-  {
-    for (uint8_t x = 0; x < 4; x++)
-    {
-      dest_shape[y][3 - x] = src_shape[x][y];
-    }
-  }
-}
-
-// 5. 方块旋转函数（绑定“旋转”按键，先算旋转后形状，再检测碰撞，无碰撞才生效）
-void game_block_rotate(void)
-{
-  uint8_t rotated_shape[4][4]; // 存储旋转后的形状
-  // 1. 先计算旋转后的形状
-  game_block_rotate_shape(g_game_block.curr_block_shape, rotated_shape);
-
-  // 2. 检测旋转后是否碰撞（位置不变，只变形状）
-  if (game_block_check_collision(g_game_block.curr_block_x, g_game_block.curr_block_y, rotated_shape) == 0)
-  {
-    // 3. 无碰撞，更新当前方块形状为旋转后的形状
-    memcpy(g_game_block.curr_block_shape, rotated_shape, sizeof(rotated_shape));
-    game_block_refresh_all(); // 刷新界面，显示旋转效果
-  }
-}
 
 
 
@@ -309,7 +233,7 @@ static uint8_t game_check_over(void)
 #endif
 
 // 3. 回调函数：游戏重置（点击Restart按钮触发，恢复初始状态）
-static void game_restart_cb(lv_event_t *e)
+void game_restart_cb(lv_event_t *e)
 {
     LV_UNUSED(e); // 忽略未使用参数（LVGL8.3规范）
     // 步骤1：重置方块管理对象（堆积地图清空、新方块重新生成初始状态）
@@ -354,16 +278,16 @@ static void game_over_ui_create(void)
     lv_obj_set_size(game_over_cont, 350, 190);                                       // 适配小屏，尺寸适中
     lv_obj_center(game_over_cont);                                                   // 容器屏幕居中
     lv_obj_set_style_bg_color(game_over_cont, lv_color_hex(0x000000), LV_PART_MAIN); // 黑底
-    lv_obj_set_style_bg_opa(game_over_cont, 180, LV_PART_MAIN);                      // 半透明（0-255，180不刺眼）
+    lv_obj_set_style_bg_opa(game_over_cont, LV_OPA_50, LV_PART_MAIN);                      // 半透明（0-255，180不刺眼）
 
     // 步骤2：创建Game Over提示文本（居中，字体稍大，清晰醒目）
     game_over_label = lv_label_create(game_over_cont);
     lv_label_set_text(game_over_label, "Game Over!");
-    lv_obj_set_style_border_width(game_over_label, 0, LV_PART_MAIN | LV_STATE_DEFAULT);
+    lv_obj_set_style_border_width(game_over_label, 1, LV_PART_MAIN | LV_STATE_DEFAULT);
     lv_obj_set_style_radius(game_over_label, 0, LV_PART_MAIN | LV_STATE_DEFAULT);
     lv_obj_set_style_text_color(game_over_label, lv_color_hex(0x00ff00), LV_PART_MAIN | LV_STATE_DEFAULT);
     lv_obj_set_style_text_font(game_over_label, &lv_font_montserrat_20, LV_PART_MAIN | LV_STATE_DEFAULT);
-    lv_obj_set_style_text_opa(game_over_label, 255, LV_PART_MAIN | LV_STATE_DEFAULT);
+    lv_obj_set_style_text_opa(game_over_label, LV_OPA_COVER, LV_PART_MAIN | LV_STATE_DEFAULT);
     lv_obj_set_style_text_letter_space(game_over_label, 0, LV_PART_MAIN | LV_STATE_DEFAULT);
     lv_obj_set_style_text_line_space(game_over_label, 0, LV_PART_MAIN | LV_STATE_DEFAULT);
     lv_obj_set_style_text_align(game_over_label, LV_TEXT_ALIGN_CENTER, LV_PART_MAIN | LV_STATE_DEFAULT);
@@ -378,7 +302,7 @@ static void game_over_ui_create(void)
     // 步骤3：创建重置按钮（绑定重启函数，用户点击可重新开始）
     game_restart_btn = lv_btn_create(game_over_cont);
     lv_obj_set_size(game_restart_btn, 150, 50); // 按钮尺寸适中，易点击
-    lv_obj_set_pos(game_restart_btn, 100, 70);  // 按钮在文本下方，居中
+    lv_obj_set_pos(game_restart_btn, 80, 70);  // 按钮在文本下方，居中
     // 按钮文本（重置提示）
     lv_obj_t *btn_label = lv_label_create(game_restart_btn);
     lv_label_set_text(btn_label, "Restart Game");
@@ -401,174 +325,20 @@ void game_trigger_over(void)
     lv_obj_clear_flag(game_over_cont, LV_OBJ_FLAG_HIDDEN);
 }
 
-#if 0
-
-// 6. 补充：修改前序操作函数，添加“状态判断”（游戏结束后不响应操作）
-// 需修改的函数：game_block_move_left/right/rotate/move_down，每个函数开头加如下代码
-/* 示例（以game_block_move_left为例，其他3个函数修改方式完全一致）：
-void game_block_move_left(void)
-{
-    // 新增：游戏结束，不执行左移
-    if(g_game_state == GAME_STATE_GAME_OVER) return;
-
-    // 原有逻辑不变...
-    int8_t target_x = g_game_block.curr_block_x - 1;
-    int8_t target_y = g_game_block.curr_block_y;
-    if(game_block_check_collision(target_x, target_y, g_game_block.curr_block_shape) == 0) {
-        g_game_block.curr_block_x = target_x;
-        game_block_refresh_all();
-    }
-}
-*/
-
-// 7. 联动结束判断：修改game_block_move_down，在生成新方块后判断是否结束
-/* 修改后的game_block_move_down关键代码片段（仅保留核心联动部分）：
-void game_block_move_down(void)
-{
-    // 新增：游戏结束，不执行下落
-    if(g_game_state == GAME_STATE_GAME_OVER) return;
-
-    int8_t target_y = g_game_block.curr_block_y + 1;
-    if(game_block_check_collision(g_game_block.curr_block_x, target_y, g_game_block.curr_block_shape) == 1) {
-        // 1. 方块固定到堆积地图（原有逻辑不变）...
-        // 2. 生成新方块（原有逻辑不变）...
-        uint8_t rand_shape = rand() % 7;
-        uint8_t rand_color = (rand() % 6) + 1;
-        memcpy(g_game_block.curr_block_shape, g_block_shapes[rand_shape], sizeof(g_game_block.curr_block_shape));
-        g_game_block.curr_block_color = rand_color;
-        g_game_block.curr_block_x = (GAME_COL - 4) / 2;
-        g_game_block.curr_block_y = -1;
-
-        // 3. 新增：判断新方块是否导致游戏结束
-        if(game_check_over() == 1) {
-            game_trigger_over();  // 触发Game Over（暂停定时器+显示提示）
-            return;  // 结束函数，不执行后续刷新
-        }
-
-        // 4. 消行+更新分数（原有逻辑不变）
-        game_clear_lines_and_update_score();
-    } else {
-        g_game_block.curr_block_y = target_y;
-    }
-    game_block_refresh_all();
-}
-*/
-
-
-
-// ###########################################################################
-// 4. 游戏核心工具函数（碰撞检测、形状旋转、单个格子绘制）
-// ###########################################################################
-// 碰撞检测（1=碰撞，0=无碰撞）
-static uint8_t game_block_check_collision(int8_t target_x, int8_t target_y, uint8_t target_shape[4][4])
-{
-  for (uint8_t y = 0; y < 4; y++)
-  {
-    for (uint8_t x = 0; x < 4; x++)
-    {
-      if (target_shape[y][x] == 1)
-      {
-        int8_t real_col = target_x + x;
-        int8_t real_row = target_y + y;
-        // 边界碰撞（上<0允许）
-        if (real_col < 0 || real_col >= GAME_COL || real_row >= GAME_ROW)
-          return 1;
-        // 堆积方块碰撞（仅检测游戏区内）
-        if (real_row >= 0 && g_game_block.stack_map[real_row][real_col] != 0)
-          return 1;
-      }
-    }
-  }
-  return 0;
-}
-
-// 方块形状顺时针旋转90度
+// 方块旋转（将4x4形状数组顺时针旋转90度，返回旋转后的形状）
 static void game_block_rotate_shape(uint8_t src_shape[4][4], uint8_t dest_shape[4][4])
 {
-  for (uint8_t y = 0; y < 4; y++)
-  {
-    for (uint8_t x = 0; x < 4; x++)
+    // 顺时针旋转逻辑：原(x,y) → 新(y, 3-x)（4x4数组通用旋转公式）
+    for (uint8_t y = 0; y < 4; y++)
     {
-      dest_shape[y][3 - x] = src_shape[x][y];
+        for (uint8_t x = 0; x < 4; x++)
+        {
+            dest_shape[y][3 - x] = src_shape[x][y];
+        }
     }
-  }
 }
 
-
-// ###########################################################################
-// 5. 游戏UI模块初始化（画布、分数标签、Game Over提示）
-// ###########################################################################
-// 游戏主画布初始化（返回画布对象）
-lv_obj_t *game_canvas_init(void)
-{
-  lv_obj_t *canvas = lv_canvas_create(lv_scr_act());
-  if (canvas == NULL)
-    return NULL;
-  // 绑定缓存
-  lv_canvas_set_buffer(canvas, game_canvas_buf, CANV_W, CANV_H, LV_IMG_CF_TRUE_COLOR);
-  // 画布位置（x=10,y=10，可按屏幕尺寸调整）
-  lv_obj_set_pos(canvas, 10, 10);
-  // 初始画网格（白底+浅灰线条）
-  lv_canvas_fill_bg(canvas, lv_color_hex(0xFFFFFF), LV_OPA_COVER);
-  lv_color_t line_color = lv_color_hex(0xE0E0E0);
-  // 竖线
-  for (uint8_t col = 1; col < GAME_COL; col++)
-  {
-    lv_canvas_draw_line(canvas, col * BLOCK_SIZE, 0, col * BLOCK_SIZE, CANV_H, line_color);
-  }
-  // 横线
-  for (uint8_t row = 1; row < GAME_ROW; row++)
-  {
-    lv_canvas_draw_line(canvas, 0, row * BLOCK_SIZE, CANV_W, row * BLOCK_SIZE, line_color);
-  }
-  lv_refr_now(lv_obj_get_screen(canvas));
-  return canvas;
-}
-
-
-// ###########################################################################
-// 6. 游戏逻辑模块（方块操作、消行、结束判断、重置）
-// ###########################################################################
-
-// 方块左移
-void game_block_move_left(void)
-{
-  if (g_game_state == GAME_STATE_GAME_OVER)
-    return;
-  int8_t target_x = g_game_block.curr_block_x - 1;
-  if (game_block_check_collision(target_x, g_game_block.curr_block_y, g_game_block.curr_block_shape) == 0)
-  {
-    g_game_block.curr_block_x = target_x;
-    game_block_refresh_all();
-  }
-}
-
-// 方块右移
-void game_block_move_right(void)
-{
-  if (g_game_state == GAME_STATE_GAME_OVER)
-    return;
-  int8_t target_x = g_game_block.curr_block_x + 1;
-  if (game_block_check_collision(target_x, g_game_block.curr_block_y, g_game_block.curr_block_shape) == 0)
-  {
-    g_game_block.curr_block_x = target_x;
-    game_block_refresh_all();
-  }
-}
-
-// 方块旋转
-void game_block_rotate(void)
-{
-  if (g_game_state == GAME_STATE_GAME_OVER)
-    return;
-  uint8_t rotated_shape[4][4];
-  game_block_rotate_shape(g_game_block.curr_block_shape, rotated_shape);
-  if (game_block_check_collision(g_game_block.curr_block_x, g_game_block.curr_block_y, rotated_shape) == 0)
-  {
-    memcpy(g_game_block.curr_block_shape, rotated_shape, sizeof(rotated_shape));
-    game_block_refresh_all();
-  }
-}
+#if 0
 
 // 消行+分数更新
 static uint8_t game_block_clear_lines(void)
@@ -653,53 +423,6 @@ void game_clear_lines_and_update_score(void)
   lv_refr_now(lv_obj_get_screen(g_game_score.score_label));
 }
 
-// 方块下落（定时器中断调用）
-void game_block_move_down(void)
-{
-  if (g_game_state == GAME_STATE_GAME_OVER)
-    return;
-  int8_t target_y = g_game_block.curr_block_y + 1;
-  if (game_block_check_collision(g_game_block.curr_block_x, target_y, g_game_block.curr_block_shape) == 1)
-  {
-    // 方块落地，固定到堆积地图
-    for (uint8_t y = 0; y < 4; y++)
-    {
-      for (uint8_t x = 0; x < 4; x++)
-      {
-        if (g_game_block.curr_block_shape[y][x] == 1)
-        {
-          int8_t real_col = g_game_block.curr_block_x + x;
-          int8_t real_row = g_game_block.curr_block_y + y;
-          if (real_col >= 0 && real_col < GAME_COL && real_row >= 0 && real_row < GAME_ROW)
-          {
-            g_game_block.stack_map[real_row][real_col] = g_game_block.curr_block_color;
-          }
-        }
-      }
-    }
-    // 生成新方块
-    uint8_t rand_shape = rand() % 7;
-    uint8_t rand_color = (rand() % 6) + 1;
-    memcpy(g_game_block.curr_block_shape, g_block_shapes[rand_shape], sizeof(g_game_block.curr_block_shape));
-    g_game_block.curr_block_color = rand_color;
-    g_game_block.curr_block_x = (GAME_COL - 4) / 2;
-    g_game_block.curr_block_y = -1;
-    // 判断是否游戏结束
-    if (game_block_check_collision(g_game_block.curr_block_x, g_game_block.curr_block_y, g_game_block.curr_block_shape) == 1)
-    {
-      game_trigger_over();
-      return;
-    }
-    // 消行+更新分数
-    game_clear_lines_and_update_score();
-  }
-  else
-  {
-    // 正常下落
-    g_game_block.curr_block_y = target_y;
-  }
-  game_block_refresh_all();
-}
 
 // 游戏结束判断（新方块生成后调用）
 static uint8_t game_check_over(void)
@@ -707,42 +430,6 @@ static uint8_t game_check_over(void)
   return game_block_check_collision(g_game_block.curr_block_x, g_game_block.curr_block_y, g_game_block.curr_block_shape);
 }
 
-
-
-// 按键中断回调（匹配上述GPIO，执行对应操作）
-void HAL_GPIO_EXTI_Callback(uint16_t GPIO_Pin)
-{
-  HAL_Delay(10); // 消抖（简单软件消抖，适配单片机）
-  switch (GPIO_Pin)
-  {
-  case GPIO_PIN_0:
-    if (HAL_GPIO_ReadPin(GPIOA, GPIO_PIN_0) == GPIO_PIN_RESET)
-    {
-      game_block_move_left();
-    }
-    break;
-  case GPIO_PIN_1:
-    if (HAL_GPIO_ReadPin(GPIOA, GPIO_PIN_1) == GPIO_PIN_RESET)
-    {
-      game_block_move_right();
-    }
-    break;
-  case GPIO_PIN_2:
-    if (HAL_GPIO_ReadPin(GPIOA, GPIO_PIN_2) == GPIO_PIN_RESET)
-    {
-      game_block_rotate();
-    }
-    break;
-  case GPIO_PIN_3:
-    if (HAL_GPIO_ReadPin(GPIOA, GPIO_PIN_3) == GPIO_PIN_RESET)
-    {
-      game_block_move_down(); // 快速下落（手动触发一次下落）
-    }
-    break;
-  default:
-    break;
-  }
-}
 #endif
 // 1. 核心工具函数：碰撞检测（判断方块在目标位置是否碰撞，返回1=碰撞，0=无碰撞）
 // （所有移动/旋转操作前，必须先调用此函数判断，避免穿墙/叠块）
@@ -775,15 +462,6 @@ static uint8_t game_block_check_collision(int8_t target_x, int8_t target_y, uint
     }
     return 0; // 无碰撞，可移动/旋转
 }
-
-// 8. 示例：方块下落函数（绑定到定时器或按键，调用后方块下移1行并刷新）
-// void game_block_move_down(void)
-// {
-//   // （简化逻辑，暂不判断碰撞，后续可补充：判断curr_block_y+1后是否撞底/撞堆积方块）
-//   g_game_block.curr_block_y += 1;
-//   // 下移后刷新界面，视觉上看到方块下落
-//   game_block_refresh_all();
-// }
 
 // 6. 优化版方块下落函数（补充“碰撞检测”和“方块堆积”逻辑，下落到底后固定）
 /*
@@ -833,19 +511,19 @@ void game_block_move_down(void)
 */
 
 // 2. 核心消行逻辑（识别满行→消除→上方方块补位，返回消行数量，用于计算分数）
-static uint8_t game_block_clear_lines(void)
+uint8_t game_block_clear_lines(void)
 {
     uint8_t full_lines[GAME_ROW] = {0}; // 标记满行：1=满行，0=非满行
     uint8_t full_line_cnt = 0;          // 满行总数量
 
     // 步骤1：遍历堆积地图，识别所有满行（从下往上遍历，符合视觉逻辑）
-    for (uint8_t row = 0; row < GAME_ROW; row++)
+    for (int8_t row = GAME_ROW; row > 0; row--)
     {
         uint8_t is_full = 1; // 假设当前行为满行，再逐一验证
-        for (uint8_t col = 0; col < GAME_COL; col++)
+        for (int8_t col = 0; col < GAME_COL; col++)
         {
-            if (g_game_block.stack_map[row][col] == 0)
-            { // 有1个格子为空，不是满行
+            if (g_game_block.stack_map[row][col] == 0)// 有1个格子为空，不是满行
+            {
                 is_full = 0;
                 break;
             }
@@ -860,19 +538,18 @@ static uint8_t game_block_clear_lines(void)
     // 步骤2：消除满行，并将上方非满行往下“落”，补满空位（无闪烁，过渡自然）
     if (full_line_cnt > 0)
     {
-        uint8_t target_row = GAME_ROW - 1; // 从最下方开始，接收上方下落的行
-        // 从下往上遍历，跳过满行，保留非满行
-        for (uint8_t row = GAME_ROW - 1; row >= 0; row--)
+        int8_t target_row = GAME_ROW - 1; // 从最下方开始，接收上方下落的行
+        // 从下往上遍历，保留非满行
+        for (int8_t row = GAME_ROW-1; row > 0; row--)
         {
-            if (full_lines[row] == 0)
-            { // 当前行非满行，复制到target_row
-                memcpy(g_game_block.stack_map[target_row], g_game_block.stack_map[row],
-                       sizeof(g_game_block.stack_map[0]));
+            if (full_lines[row] == 0)// 当前行非满行，复制到target_row
+            { 
+                memcpy(g_game_block.stack_map[target_row], g_game_block.stack_map[row],sizeof(g_game_block.stack_map[0]));
                 target_row--; // 接收行上移1行
             }
         }
         // 补全顶部空行（消除满行后，顶部会出现空行，设为0即可）
-        while (target_row >= 0)
+        while (target_row > 0)
         {
             memset(g_game_block.stack_map[target_row], 0, sizeof(g_game_block.stack_map[0]));
             target_row--;
@@ -882,48 +559,38 @@ static uint8_t game_block_clear_lines(void)
     return full_line_cnt; // 返回本次消行数量，用于计算分数
 }
 
+#define BASE_PERIOD 1000  // 1级下落周期（ms）
+#define MIN_PERIOD  200  // 最小下落周期（ms）
+#define DEC_STEP    80   // 每级减少的毫秒数
+
+// 计算下落周期
+uint32_t calc_fall_period(uint8_t level) {
+    uint32_t period = BASE_PERIOD - (level - 1) * DEC_STEP;
+    return period < MIN_PERIOD ? MIN_PERIOD : period; // 不低于最小周期
+}
+
 // 3. 消行+分数更新联动函数（必须在“方块固定后”调用，即game_block_move_down中）
 void game_clear_lines_and_update_score(void)
 {
     // 步骤1：执行消行，获取本次消行数量
     uint8_t clear_cnt = game_block_clear_lines();
     if (clear_cnt == 0)
-        return; // 无满行，直接返回，不更新分数
+        return;
+    g_game_score.score += clear_cnt *GAME_COL *15;//加分
 
-    // 步骤2：按消行数量计算加分（消行越多，单行列数分越高，符合游戏规则）
-    switch (clear_cnt)
-    {
-    case 1:
-        g_game_score.score += 100; // 消1行加100分
-        break;
-    case 2:
-        g_game_score.score += 300; // 消2行加300分（鼓励多消行）
-        break;
-    case 3:
-        g_game_score.score += 600; // 消3行加600分
-        break;
-    case 4:
-        g_game_score.score += 1000; // 消4行（Tetris）加1000分
-        break;
-    default:
-        break;
-    }
+    // 步骤3：（可选）等级升级逻辑（分数满1000分升1级，等级越高下落越快）
+    g_game_score.level = (g_game_score.score / 1000) + 1;
 
-    // 步骤3：（可选）等级升级逻辑（分数满2000分升1级，等级越高下落越快）
-    uint8_t new_level = (g_game_score.score / 2000) + 1;
-    if (new_level > g_game_score.level)
-    {
-        g_game_score.level = new_level;
-        // 后续可在这里修改定时器周期（如等级2时，下落定时器从1s改为800ms，加快速度）
-    }
+    // 2. 计算新的下落周期
+    uint32_t new_period = calc_fall_period(g_game_score.level);
+
+     // 可在这里修改定时器周期（如等级2时，下落定时器从1s改为800ms，加快速度）
+    lv_timer_set_period(refresh_all_timer, new_period);
 
     // 步骤4：刷新LVGL分数标签，让分数/等级实时显示在屏幕上
     if (g_game_score.score_label != NULL)
     {
-        lv_label_set_text_fmt(g_game_score.score_label, "Score: %d | Level: %d",
-                              g_game_score.score, g_game_score.level);
-        // （可选）刷新标签所在屏幕，确保立即显示（部分LVGL版本需手动触发）
-        // lv_refr_now(lv_obj_get_screen(g_game_score.score_label));
+        lv_label_set_text_fmt(g_game_score.score_label, "Score: %d\nLevel: %d", g_game_score.score, g_game_score.level);
     }
 }
 
@@ -951,13 +618,31 @@ void game_block_move_down(void)
                 }
             }
         }
-        // 生成新方块
-        uint8_t rand_shape = rand() % 7;
-        uint8_t rand_color = (rand() % 6) + 1;
-        memcpy(g_game_block.curr_block_shape, g_block_shapes[rand_shape], sizeof(g_game_block.curr_block_shape));
-        g_game_block.curr_block_color = rand_color;
+        memcpy(g_game_block.curr_block_shape, g_game_block.curr_block_shape2, sizeof(g_game_block.curr_block_shape));
+        g_game_block.curr_block_color = g_game_block.curr_block_color2;
         g_game_block.curr_block_x = (GAME_COL - 4) / 2;
         g_game_block.curr_block_y = -1;
+
+        // 生成下个新方块
+        uint8_t rand_shape = rand() % 7;// 随机形状
+        uint8_t rand_color = (rand() % 6) + 1;// 随机颜色
+        memcpy(g_game_block.curr_block_shape2, g_block_shapes[rand_shape], sizeof(g_game_block.curr_block_shape2));
+        g_game_block.curr_block_color2 = rand_color;
+
+        // 步骤3：绘制下个的方块（遍历4x4形状数组，1则绘制对应颜色）
+        lv_canvas_fill_bg(g_game_block.canvas2, lv_color_hex(0x000000), LV_OPA_COVER);
+        for (uint8_t y = 0; y < 4; y++)
+        {
+            for (uint8_t x = 0; x < 4; x++)
+            {
+                // 形状数组中为1，且当前位置在游戏区内（避免超出屏幕绘制）
+                if (g_game_block.curr_block_shape2[y][x] == 1)
+                {
+                    // 绘制：游戏区列=方块x偏移+形状x，游戏区行=方块y偏移+形状y
+                    draw_grid(g_game_block.canvas2, x + 1, y, g_game_block.curr_block_color2);
+                }
+            }
+        }
         // 判断是否游戏结束
         if (game_block_check_collision(g_game_block.curr_block_x, g_game_block.curr_block_y, g_game_block.curr_block_shape) == 1)
         {
@@ -993,7 +678,7 @@ void game_score_init(lv_obj_t *score_label)
     g_game_score.level = 1; // 初始等级1
 
     // 首次刷新分数标签，显示初始状态（格式：Score: 0 | Level: 1）
-    lv_label_set_text_fmt(g_game_score.score_label, "Score: %d | Level: %d",
+    lv_label_set_text_fmt(g_game_score.score_label, "Score: %d\nLevel: %d",
                           g_game_score.score, g_game_score.level);
 }
 
@@ -1002,38 +687,27 @@ void game_score_init(lv_obj_t *score_label)
  *
  * @return lv_obj_t* 返回标签对象，用于传入game_score_init
  */
-lv_obj_t *game_score_label_create(void)
+lv_obj_t *game_score_label_create(lv_obj_t *obj)
 {
-#if 0
-  // 步骤1：创建标签父容器（避免标签位置混乱，可放在辅助信息区）
-  lv_obj_t *score_cont = lv_obj_create(lv_scr_act());
-  lv_obj_set_size(score_cont, 250, 100);          // 容器尺寸（适配分数文本长度）
-  lv_obj_set_pos(score_cont, CANVAS_W + 20, 20); // 位置：游戏区右侧（与画布错开）
-
-  // 步骤2：创建分数标签（父对象为容器，字体选小尺寸，节省资源）
-  lv_obj_t *score_label = lv_label_create(score_cont);
-  lv_obj_center(score_label);                     // 标签在容器内居中
-  lv_obj_set_style_text_font(score_label, &lv_font_montserrat_20,LV_PART_MAIN|LV_STATE_DEFAULT);
-#else
-    lv_obj_t *score_label = lv_label_create(lv_scr_act());
+    lv_obj_t *score_label = lv_label_create(obj);
     lv_obj_set_size(score_label, 250, 100);
-    lv_obj_set_pos(score_label, CANVAS_W + 20, 20);
-    // Write style for scrHome_labelSetup, Part: LV_PART_MAIN, State: LV_STATE_DEFAULT.
-    lv_obj_set_style_border_width(score_label, 0, LV_PART_MAIN | LV_STATE_DEFAULT);
-    lv_obj_set_style_radius(score_label, 0, LV_PART_MAIN | LV_STATE_DEFAULT);
-    lv_obj_set_style_text_color(score_label, lv_color_hex(0x00ff00), LV_PART_MAIN | LV_STATE_DEFAULT);
-    lv_obj_set_style_text_font(score_label, &lv_font_montserrat_20, LV_PART_MAIN | LV_STATE_DEFAULT);
-    lv_obj_set_style_text_opa(score_label, 255, LV_PART_MAIN | LV_STATE_DEFAULT);
+    lv_obj_set_pos(score_label, CANVAS_W + 10, 0);
+    lv_obj_add_flag(score_label, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_set_style_border_width(score_label, 1, LV_PART_MAIN | LV_STATE_DEFAULT);
+    lv_obj_set_style_border_color(score_label, lv_color_hex(0x00fff6), LV_PART_MAIN | LV_STATE_DEFAULT);
+    lv_obj_set_style_text_color(score_label, lv_color_hex(0x000000), LV_PART_MAIN | LV_STATE_DEFAULT);
+    lv_obj_set_style_text_color(score_label, lv_color_hex(0xff0000), LV_PART_MAIN | LV_STATE_PRESSED);
+    lv_obj_set_style_text_font(score_label, &lv_font_montserrat_26, LV_PART_MAIN | LV_STATE_DEFAULT);
+    lv_obj_set_style_text_opa(score_label, LV_OPA_COVER, LV_PART_MAIN | LV_STATE_DEFAULT);
     lv_obj_set_style_text_letter_space(score_label, 0, LV_PART_MAIN | LV_STATE_DEFAULT);
-    lv_obj_set_style_text_line_space(score_label, 0, LV_PART_MAIN | LV_STATE_DEFAULT);
+    lv_obj_set_style_text_line_space(score_label, 5, LV_PART_MAIN | LV_STATE_DEFAULT);
     lv_obj_set_style_text_align(score_label, LV_TEXT_ALIGN_CENTER, LV_PART_MAIN | LV_STATE_DEFAULT);
-    lv_obj_set_style_bg_opa(score_label, 0, LV_PART_MAIN | LV_STATE_DEFAULT);
-    lv_obj_set_style_pad_top(score_label, 0, LV_PART_MAIN | LV_STATE_DEFAULT);
-    lv_obj_set_style_pad_right(score_label, 0, LV_PART_MAIN | LV_STATE_DEFAULT);
-    lv_obj_set_style_pad_bottom(score_label, 0, LV_PART_MAIN | LV_STATE_DEFAULT);
-    lv_obj_set_style_pad_left(score_label, 0, LV_PART_MAIN | LV_STATE_DEFAULT);
-    lv_obj_set_style_shadow_width(score_label, 0, LV_PART_MAIN | LV_STATE_DEFAULT);
-#endif
+    lv_obj_set_style_bg_opa(score_label, LV_OPA_COVER, LV_PART_MAIN | LV_STATE_DEFAULT);
+    lv_obj_set_style_pad_top(score_label, 15, LV_PART_MAIN | LV_STATE_DEFAULT);
+    // lv_obj_set_style_pad_right(score_label, 0, LV_PART_MAIN | LV_STATE_DEFAULT);
+    // lv_obj_set_style_pad_bottom(score_label, 0, LV_PART_MAIN | LV_STATE_DEFAULT);
+    // lv_obj_set_style_pad_left(score_label, 0, LV_PART_MAIN | LV_STATE_DEFAULT);
+    lv_obj_set_style_shadow_width(score_label, 50, LV_PART_MAIN | LV_STATE_DEFAULT);
     return score_label;
 }
 
@@ -1042,26 +716,155 @@ void game_block_refresh_all_timer(lv_timer_t *timer)
     game_block_move_down();
 }
 
+// 方块旋转
+void game_block_rotate(void)
+{
+    if (g_game_state == GAME_STATE_GAME_OVER)
+        return;
+    uint8_t rotated_shape[4][4]; // 存储旋转后的形状
+    // 1. 先计算旋转后的形状
+    game_block_rotate_shape(g_game_block.curr_block_shape, rotated_shape);
+    // 检测旋转后是否碰撞（位置不变，只变形状）
+    if (game_block_check_collision(g_game_block.curr_block_x, g_game_block.curr_block_y, rotated_shape) == 0)
+    {
+        // 3. 无碰撞，更新当前方块形状为旋转后的形状
+        memcpy(g_game_block.curr_block_shape, rotated_shape, sizeof(rotated_shape));
+        game_block_refresh_all();
+    }
+}
+
+// 方块左移
+void game_block_move_left(void)
+{
+    if (g_game_state == GAME_STATE_GAME_OVER)
+        return;
+    int8_t target_x = g_game_block.curr_block_x - 1;
+    if (game_block_check_collision(target_x, g_game_block.curr_block_y, g_game_block.curr_block_shape) == 0)
+    {
+        g_game_block.curr_block_x = target_x;
+        game_block_refresh_all();
+    }
+}
+
+// 方块右移
+void game_block_move_right(void)
+{
+    if (g_game_state == GAME_STATE_GAME_OVER)
+        return;
+    int8_t target_x = g_game_block.curr_block_x + 1;
+    if (game_block_check_collision(target_x, g_game_block.curr_block_y, g_game_block.curr_block_shape) == 0)
+    {
+        g_game_block.curr_block_x = target_x;
+        game_block_refresh_all();
+    }
+}
+
+// 方块直接落到底部
+void game_block_drop(void)
+{
+    if (g_game_state == GAME_STATE_GAME_OVER)
+        return;
+
+    // 记录当前方块的初始位置（避免修改原坐标影响检测）
+    int8_t curr_x = g_game_block.curr_block_x;
+    int8_t curr_y = g_game_block.curr_block_y;
+    int8_t target_y = curr_y; // 最终要落到的目标 y 坐标
+
+    // 核心逻辑：从当前位置向下逐行检测，找到第一个碰撞的位置
+    // 循环条件：y 递增（向下移动），且不超出游戏区域的下边界
+    while(1){
+        // 尝试向下移动 1 格，检测是否碰撞（边界/其他方块）
+        if (game_block_check_collision(curr_x, target_y + 1, g_game_block.curr_block_shape) == 0) {
+            // 无碰撞，继续向下试探
+            target_y++;
+        } else {
+            // 有碰撞，停止试探（target_y 就是最终落地的 y 坐标）
+            break;
+        }
+        // 额外边界保护：避免超出游戏区域下边界（防止数组越界）
+        if (target_y >= GAME_ROW){
+            break;
+        }
+    }
+    if (target_y != curr_y) // 只有位置变化时才刷新
+    { 
+        g_game_block.curr_block_y = target_y;// 更新方块坐标到目标位置（直接落地）
+        game_block_refresh_all();
+    }
+}
+
+// 监听键盘按键
+void canvas_key_event_cb(lv_event_t *event)
+{
+    lv_key_t key = lv_event_get_key(event);
+    switch (key)
+    {
+    case LV_KEY_UP:
+        game_block_rotate();
+        break;
+    case LV_KEY_LEFT:
+        game_block_move_left();
+        break;
+    case LV_KEY_RIGHT:
+        game_block_move_right();
+        break;
+    case LV_KEY_DOWN:
+        game_block_move_down();
+        break;
+    case LV_KEY_ENTER:
+        game_block_drop();
+        break;
+    default:
+        break;
+    }
+}
+
+// 绑定键盘事件
+void tetris_keyboard_bind(lv_obj_t *obj)
+{
+    lv_indev_t *cur_drv = NULL;
+    do
+    {
+        cur_drv = lv_indev_get_next(cur_drv);              // 查找已注册的输入设备
+        if (cur_drv->driver->type == LV_INDEV_TYPE_KEYPAD) // 键盘
+        {
+            lv_group_add_obj(cur_drv->group, obj);
+            lv_group_focus_obj(obj);
+            lv_obj_add_event_cb(obj, canvas_key_event_cb, LV_EVENT_KEY, NULL);
+            break;
+        }
+    } while (cur_drv);
+}
+
 int Playing_Tetris_init(void)
 {
-    // 背景
+    /*背景*/
     lv_obj_t *canvasHome = lv_obj_create(lv_scr_act());
     lv_obj_set_size(canvasHome, lv_disp_get_hor_res(NULL), lv_disp_get_ver_res(NULL));
-    lv_obj_set_scrollbar_mode(canvasHome, LV_SCROLLBAR_MODE_OFF);
-    lv_obj_set_style_bg_opa(canvasHome, 255, LV_PART_MAIN | LV_STATE_DEFAULT);
-    // lv_obj_set_style_bg_grad_dir(canvasHome, LV_GRAD_DIR_VER, LV_PART_MAIN | LV_STATE_DEFAULT);
+    lv_obj_set_style_radius(canvasHome, 0, LV_PART_MAIN | LV_STATE_DEFAULT);
+    lv_obj_set_style_bg_opa(canvasHome, LV_OPA_COVER, LV_PART_MAIN | LV_STATE_DEFAULT);
     lv_obj_set_style_bg_color(canvasHome, lv_color_hex(0x3e5e86), LV_PART_MAIN | LV_STATE_DEFAULT);
-    // lv_obj_set_style_bg_grad_color(canvasHome, lv_color_hex(0xfbb829), LV_PART_MAIN | LV_STATE_DEFAULT);
+    lv_obj_set_style_bg_color(canvasHome, lv_color_hex(0xf40002), LV_PART_MAIN | LV_STATE_PRESSED);
+    lv_obj_set_scrollbar_mode(canvasHome, LV_SCROLLBAR_MODE_OFF);
+    /*主画布*/
+    lv_obj_t *canvas = lv_canvas_create(canvasHome);
+    lv_obj_set_pos(canvas, -10, -10);
+    lv_canvas_set_buffer(canvas, game_canvas_buf, CANVAS_W, CANVAS_H, LV_IMG_CF_TRUE_COLOR);
+    lv_canvas_fill_bg(canvas, lv_color_hex(0x000000), LV_OPA_COVER);
+    /*小画布*/
+    lv_obj_t *canvas2 = lv_canvas_create(canvasHome);
+    lv_obj_set_pos(canvas2, CANVAS_W + 10, 120);
+    lv_canvas_set_buffer(canvas2, game_canvas_buf2, BLOCK_SIZE * 6, BLOCK_SIZE * 4, LV_IMG_CF_TRUE_COLOR);
+    lv_canvas_fill_bg(canvas2, lv_color_hex(0x000000), LV_OPA_COVER);
 
-    // 游戏模块初始化（严格按此顺序，不可颠倒）
-    lv_obj_t *game_canvas = game_canvas_init();        // 1. 初始化画布
-    lv_obj_t *score_label = game_score_label_create(); // 2. 创建分数标签
-    game_score_init(score_label);                      // 3. 初始化分数
-    game_over_init();                                  // 4. 初始化Game Over UI
-    // srand(HAL_GetTick());                              // 5. 随机数种子（方块形状随机）
-    game_block_init(game_canvas); // 6. 初始化方块（最后调用，依赖画布）
+    canvas_draw_line(canvas);
+    lv_obj_t *score_label = game_score_label_create(canvasHome); // 2. 创建分数标签
+    game_score_init(score_label);                                // 3. 初始化分数
+    game_over_init();                                            // 4. 初始化Game Over UI
     g_block_colors_init();
-    refresh_all_timer = lv_timer_create(game_block_refresh_all_timer, 50, NULL);
+    game_block_init(canvas, canvas2); // 6. 初始化方块（最后调用，依赖画布）
+    tetris_keyboard_bind(canvasHome);
+    refresh_all_timer = lv_timer_create(game_block_refresh_all_timer, 1000, NULL);
 }
 
 #endif
