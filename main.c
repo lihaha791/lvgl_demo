@@ -11,7 +11,7 @@
 #include <stdlib.h>
 #include <unistd.h>
 #define SDL_MAIN_HANDLED /*To fix SDL's "undefined reference to WinMain" issue*/
-#include <SDL2/SDL.h>
+#include <SDL.h>
 #include "lv_drivers/sdl/sdl.h"
 
 #include "lvgl/lvgl.h" /*lvgl核心库*/
