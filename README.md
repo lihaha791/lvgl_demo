@@ -1,1 +1,1 @@
-在windows10操作系统上编写LVGL
+lvgl图形库的一些例程，使用了SDL2
